@@ -11,6 +11,7 @@ RAW = os.path.join(BASE, "data", "raw.json")
 OUT_DIR = os.path.join(BASE, "data", "reports")
 
 # Kimi 配置（仅用于 importance 评分）
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 KIMI_API_KEY = os.environ.get("MOONSHOT_API_KEY", "").strip()
 KIMI_MODEL = os.environ.get("KIMI_MODEL", "kimi-k2.6")
 KIMI_API_URL = "https://api.moonshot.cn/v1/chat/completions"
@@ -116,6 +117,16 @@ def _post_json(api_url, api_key, payload, label="api"):
             else:
                 _token_log["qwen_prompt"] += usage.get("prompt_tokens", 0)
                 _token_log["qwen_completion"] += usage.get("completion_tokens", 0)
+            # 机读账本（docs/usage.tsv）：计量失败不影响日报生成
+            try:
+                from usage_ledger import log_usage
+                log_usage(payload.get("model", label),
+                          usage.get("prompt_tokens", 0),
+                          usage.get("completion_tokens", 0),
+                          runner="gh-actions-daily" if os.environ.get("GITHUB_ACTIONS") else "local",
+                          notes=f"summarize:{label}")
+            except Exception as _le:
+                print(f"[usage_ledger] 跳过: {_le}")
             content = data["choices"][0]["message"]["content"].strip()
             if content.startswith("```"):
                 content = content.split("\n", 1)[1].rsplit("```", 1)[0]

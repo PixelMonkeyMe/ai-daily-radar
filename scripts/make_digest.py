@@ -9,6 +9,7 @@ import argparse
 import glob
 import json
 import os
+import sys
 import re
 import time
 from datetime import datetime, timedelta
@@ -19,6 +20,7 @@ BASE = os.path.join(os.path.dirname(__file__), "..")
 REPORTS_DIR = os.path.join(BASE, "data", "reports")
 OUT_DIR = os.path.join(BASE, "data", "digests")
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 API_KEY = os.environ.get("MOONSHOT_API_KEY", "").strip()
 MODEL = os.environ.get("KIMI_MODEL", "kimi-k2.6")
 API_URL = "https://api.moonshot.cn/v1/chat/completions"
@@ -116,7 +118,16 @@ def call_kimi(prompt):
                                     "thinking": {"type": "disabled"},
                                     "messages": [{"role": "user", "content": prompt}]})
             r.raise_for_status()
-            content = r.json()["choices"][0]["message"]["content"].strip()
+            data = r.json()
+            try:
+                from usage_ledger import log_usage
+                u = data.get("usage", {})
+                log_usage(MODEL, u.get("prompt_tokens", 0), u.get("completion_tokens", 0),
+                          runner="gh-actions-digest" if os.environ.get("GITHUB_ACTIONS") else "local",
+                          notes="digest:trend-analysis")
+            except Exception as _le:
+                print(f"[usage_ledger] 跳过: {_le}")
+            content = data["choices"][0]["message"]["content"].strip()
             if content.startswith("```"):
                 content = content.split("\n", 1)[1].rsplit("```", 1)[0]
             return json.loads(content)

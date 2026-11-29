@@ -66,6 +66,6 @@ jobs:
         run: |
           git config user.name "ai-daily-radar-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add data/digests docs
+          git add data/digests docs docs/usage.tsv
           git commit -m "周期汇总 $(date +%F)" || echo "无新内容，跳过提交"
           git push
