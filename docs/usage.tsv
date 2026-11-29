@@ -1,0 +1,2 @@
+date	runner	model	tokens_in	tokens_out	cache_read	cost_usd	notes
+2026-11-29	cindy-agent	unknown	0	0	0		基线登记:本workdir开发会话累计607.5M token(宿主统计,2026-11-29);无法代码埋点,以宿主面板按周抽样补记;金额以供应商账单为准
