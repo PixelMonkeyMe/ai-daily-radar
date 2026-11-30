@@ -35,8 +35,8 @@
   "source": ""
  },
  "https://startupfortune.com/banks-are-now-trying-to-offload-the-ai-data-center-debt-they-just-underwrote/": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -49,22 +49,22 @@
   "source": ""
  },
  "https://github.com/lyogavin/airllm": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/microsoft/BitNet": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -77,15 +77,15 @@
   "source": ""
  },
  "https://github.com/debpalash/VoiceStudio": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://www.liquid.ai/blog/lfm2-5-24b-a2b": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -98,8 +98,8 @@
   "source": ""
  },
  "https://github.com/wangzan101/Mika": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -154,8 +154,8 @@
   "source": ""
  },
  "https://huggingface.co/autotrust/JEV-35B": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -182,8 +182,8 @@
   "source": ""
  },
  "https://github.com/JustVugg/colibri": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -203,15 +203,15 @@
   "source": ""
  },
  "https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/mksglu/context-mode": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -231,29 +231,29 @@
   "source": ""
  },
  "https://huggingface.co/Nanbeige/Nanbeige4.3-33B": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/HKUDS/DeepTutor": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://www.qbitai.com/2026/10/505852.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://huggingface.co/google/embeddinggemma-2": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -266,64 +266,64 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/10/503107.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://huggingface.co/XingChen-AGI/TeleOCR": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://yyhh.org/blog/2026/10/ai-is-a-tool/": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/prabanta-dev/janas": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/rociiu/talorys": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://huggingface.co/Cloudflare/clef": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://www.qbitai.com/2026/10/503244.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/ifixai-ai/iFixAi": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://www.csoonline.com/article/4234854/ai-agents-arent-going-rogue-frontier-labs-are-skipping-security-basics.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -336,22 +336,22 @@
   "source": ""
  },
  "https://github.com/KKKKhazix/AIHOT": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/anthropics/claude-plugins-official": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/ruvnet/ruflo": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -364,15 +364,15 @@
   "source": ""
  },
  "https://github.com/makecindy/cindy": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/pbakaus/impeccable": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -392,36 +392,36 @@
   "source": ""
  },
  "https://github.com/luongnv89/claude-howto": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/NVIDIA/SkillSpector": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/wesbos/3d-model-anything": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/affaan-m/ECC": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/NVIDIA/OpenShell": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -434,8 +434,8 @@
   "source": ""
  },
  "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -448,22 +448,22 @@
   "source": ""
  },
  "https://github.com/thedotmack/claude-mem": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/deepseek-ai/dsh-superagent-prototype": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://research.google/blog/the-sleep-framework-a-new-way-for-llms-to-retain-knowledge-in-continual-learning/": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -483,36 +483,36 @@
   "source": ""
  },
  "https://huggingface.co/baidu/Unlimited-OCR-2": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/xevrion/hatchzip": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://www.qbitai.com/2026/10/506686.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://huggingface.co/LiquidAI/LFM3-1.7B": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -525,8 +525,8 @@
   "source": ""
  },
  "https://arstechnica.com/gadgets/2026/10/fujifilm-to-boost-tape-production-5x-as-ai-fuels-archiving-demand/": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -539,8 +539,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/11/507533.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "medium",
+  "label": "置信度：中 · 已核验或已修正",
   "status": "",
   "note": "",
   "source": ""
@@ -560,92 +560,92 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/11/507448.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/github/spec-kit": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://huggingface.co/moonshotai/Kimi-K3.1-Pro": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/heydamir/unslop": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/NVIDIA/auto-ontology": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/D4Vinci/Scrapling": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/AGGIB/Stroq": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://www.qbitai.com/2026/10/505032.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/synchopate/llama-modchip": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://sergeykuhne.com/blog/fighting-ai-brain-fry": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://www.qbitai.com/2026/11/508466.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/ruvnet/RuView": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/vercel-labs/agent-browser": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -658,50 +658,50 @@
   "source": ""
  },
  "https://github.com/thisisme6598/gemini_files/": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://www.qbitai.com/2026/11/508787.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/addyosmani/agent-skills": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://evanxmerz.com/post/ai-usage-generates-a-fragile-codebase/": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://www.qbitai.com/2026/11/508998.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/huawei-csl/MACaQ": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/openvinotoolkit/openvino": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -714,36 +714,36 @@
   "source": ""
  },
  "https://github.com/alesha-pro/llm.asm/tree/main/02-baremetal-os": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://edge0.ai/blog/introducing-edge0-145b-frontier-ai-capabilities-on-your-own-computer": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/sybil-solutions/inference-optimisation-skill": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/GoogleChrome/modern-web-guidance-src": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/alibaba/open-code-review": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -756,8 +756,8 @@
   "source": ""
  },
  "https://github.com/openai/codex-security": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -770,29 +770,29 @@
   "source": ""
  },
  "https://github.com/FrigadeHQ/yogurt": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/Tencent/LoopForge": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/ggml-org/ggml": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/skeeto/prospero": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -805,36 +805,36 @@
   "source": ""
  },
  "https://github.com/HKUDS/CLI-Anything": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://europeanbusinessmagazine.com/ai-agents-better-questions-kpmg/": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/NVIDIA/SkillEvaluator": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://github.com/firecrawl/firecrawl": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -854,8 +854,8 @@
   "source": ""
  },
  "https://github.com/jingyaogong/minimind": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
