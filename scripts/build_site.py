@@ -310,8 +310,12 @@ def render_card(i, ai, date="", similar_dates=None, top5=False, variant="full"):
               ("风险与应用场景", "risk")]
     detail = "".join(f'<dt>{label}</dt><dd>{esc(i.get(key))}</dd>'
                      for label, key in fields if i.get(key))
+    # 来源未提供原文描述时，AI 解读属于推测，必须让读者看见
+    unverified = ('<div class="unverified">来源未提供描述 · 以下为 AI 推测，请核对原链接</div>'
+                  if i.get("grounded") is False else "")
     return (f"<div class='card'>{head}"
             f'<p class="brief">{esc(brief)}</p>'
+            f"{unverified}"
             f'<details><summary>展开完整分析</summary>'
             f'{similar_badge(similar_dates)}<dl>{detail}</dl></details></div>')
 
