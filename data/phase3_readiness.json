@@ -4,9 +4,28 @@
   "split_days": 10,
   "reports": [
     {
+      "date": "2026-11-30",
+      "pipeline": "split",
+      "items": 34,
+      "scored_items": 32,
+      "thin_items": 2,
+      "complete_rate": 1.0,
+      "importance_dist": {
+        "1": 13,
+        "2": 9,
+        "3": 8,
+        "4": 3,
+        "5": 1
+      },
+      "mid_range_rate": 0.588,
+      "avg_importance": 2.12
+    },
+    {
       "date": "2026-11-29",
       "pipeline": "split",
       "items": 33,
+      "scored_items": 33,
+      "thin_items": 0,
       "complete_rate": 1.0,
       "importance_dist": {
         "1": 15,
@@ -22,6 +41,8 @@
       "date": "2026-11-28",
       "pipeline": "split",
       "items": 36,
+      "scored_items": 36,
+      "thin_items": 0,
       "complete_rate": 1.0,
       "importance_dist": {
         "1": 11,
@@ -37,6 +58,8 @@
       "date": "2026-11-27",
       "pipeline": "split",
       "items": 37,
+      "scored_items": 37,
+      "thin_items": 0,
       "complete_rate": 1.0,
       "importance_dist": {
         "1": 9,
@@ -52,6 +75,8 @@
       "date": "2026-11-26",
       "pipeline": "split",
       "items": 37,
+      "scored_items": 37,
+      "thin_items": 0,
       "complete_rate": 1.0,
       "importance_dist": {
         "1": 7,
@@ -67,6 +92,8 @@
       "date": "2026-11-25",
       "pipeline": "split",
       "items": 38,
+      "scored_items": 38,
+      "thin_items": 0,
       "complete_rate": 1.0,
       "importance_dist": {
         "1": 9,
@@ -82,6 +109,8 @@
       "date": "2026-11-24",
       "pipeline": "split",
       "items": 35,
+      "scored_items": 35,
+      "thin_items": 0,
       "complete_rate": 1.0,
       "importance_dist": {
         "1": 8,
@@ -97,6 +126,8 @@
       "date": "2026-11-23",
       "pipeline": "split",
       "items": 35,
+      "scored_items": 35,
+      "thin_items": 0,
       "complete_rate": 1.0,
       "importance_dist": {
         "1": 7,
@@ -112,6 +143,8 @@
       "date": "2026-11-22",
       "pipeline": "split",
       "items": 35,
+      "scored_items": 35,
+      "thin_items": 0,
       "complete_rate": 1.0,
       "importance_dist": {
         "1": 8,
@@ -127,6 +160,8 @@
       "date": "2026-11-21",
       "pipeline": "split",
       "items": 34,
+      "scored_items": 34,
+      "thin_items": 0,
       "complete_rate": 1.0,
       "importance_dist": {
         "1": 8,
@@ -137,25 +172,10 @@
       },
       "mid_range_rate": 0.765,
       "avg_importance": 2.41
-    },
-    {
-      "date": "2026-11-20",
-      "pipeline": "split",
-      "items": 36,
-      "complete_rate": 1.0,
-      "importance_dist": {
-        "1": 9,
-        "2": 13,
-        "3": 9,
-        "4": 5,
-        "5": 0
-      },
-      "mid_range_rate": 0.75,
-      "avg_importance": 2.28
     }
   ],
   "avg_complete_rate": 1.0,
-  "avg_mid_range_rate": 0.729,
+  "avg_mid_range_rate": 0.713,
   "skipped": {
     "no_pipeline_field": 0,
     "old_pipeline": 0,
@@ -167,5 +187,5 @@
     "mid_range_rate": 0.6,
     "min_days": 3
   },
-  "checked_at": "2026-11-29T06:59:44.124165"
+  "checked_at": "2026-11-30T07:47:23.103518"
 }
