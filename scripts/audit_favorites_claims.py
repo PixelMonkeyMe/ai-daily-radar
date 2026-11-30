@@ -152,6 +152,12 @@ def main():
         json.dump(out, fp, ensure_ascii=False, indent=1)
 
     # ── 给用户看的清单（只在 Issue 里出现，不改报告） ──
+    print("## 依据从哪来（现取，%d 条）\n" % len(out))
+    print("| 来源 | 条数 |\n|---|---|")
+    for k, v in sorted(via_stat.items(), key=lambda kv: -kv[1]):
+        print("| %s | %d |" % (k, v))
+    print()
+
     print("## 置信度分档（%d 条收藏）\n" % len(out))
     print("| 档位 | 条数 |\n|---|---|")
     for k in ("high", "medium", "low"):
@@ -177,6 +183,15 @@ def main():
     if len(timed) > 12:
         print("- ……还有 %d 条" % (len(timed) - 12))
     print()
+
+    if low_reason:
+        print("低置信的原因：" + "、".join("%s %d 条" % (k, v)
+                                          for k, v in low_reason.items()) + "\n")
+        for f, via in lows[:10]:
+            print("- **%s**（来源 %s）" % ((f.get("title") or "")[:58], via))
+        if len(lows) > 10:
+            print("- ……还有若干")
+        print()
 
     print("## C. 查了但没查到的（%d 条，不改原文，标为低置信）\n" % len(unresolved))
     for f, sent, note in unresolved[:12]:
