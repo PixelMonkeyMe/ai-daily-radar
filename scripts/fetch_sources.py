@@ -3,6 +3,7 @@
 数据源：GitHub Trending / Rising、Hacker News (>=50pts)、HuggingFace、
         Product Hunt、Reddit r/MachineLearning (>=50ups)、量子位、36氪（48h 内）
 """
+import html
 import json
 import os
 import re
@@ -75,6 +76,9 @@ _HTML_TAG = re.compile(r"<[^>]+>")
 _MD_HEADING = re.compile(r"^\s{0,3}#{1,6}\s")
 _MD_HR = re.compile(r"^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$")
 _MD_TABLE = re.compile(r"^\s*\|")
+_URL = re.compile(r"https?://\S+")
+_MD_EMPHASIS = re.compile(r"\*\*|__|`{1,3}")
+_LINK_BAR = re.compile(r"^\s*(?:[^|]{1,24}\s*\|\s*)+[^|]{1,24}\s*$")
 # 模板 / 许可证 / 引用类套话
 _HF_TEMPLATE = re.compile(
     r"this model card|model card for|this model was (?:trained|fine-?tuned|developed)|"
@@ -102,19 +106,35 @@ def hf_card_clean(md, max_chars=DESC_MAX):
     t = _MD_IMAGE.sub(" ", t)          # 先去掉 badge 图片
     t = _MD_LINK.sub(r"\1", t)         # 链接只留可见文字
     t = _HTML_TAG.sub(" ", t)
+    t = html.unescape(t)
     lines = []
     for ln in t.splitlines():
         s = ln.strip()
         if not s or _MD_HR.match(s) or _MD_HEADING.match(s) or _MD_TABLE.match(s):
             continue
+        if re.fullmatch(r"https?://\S+", s):
+            continue                   # 整行就是一个链接 → 不是内容
+        if _LINK_BAR.match(s):
+            continue                   # 导航条：Playground | Demo | Discord
         lines.append(s)
     body = clean_text(" ".join(lines))
+    body = _MD_EMPHASIS.sub("", body)
+    body = clean_text(_URL.sub(" ", body))   # 句内残留链接也去掉
     # 句子级：模板/许可证/引用套话不要
     sents = re.split(r"(?<=[。！？!?])\s+|(?<=\.)\s+", body)
     kept = [s.strip() for s in sents
             if s.strip() and not _HF_TEMPLATE.search(s)
             and not re.fullmatch(r"[^\w一-鿿]+", s.strip())]
-    return clean_text(" ".join(kept))[:max_chars]
+    out = clean_text(" ".join(kept))
+    if len(out) > max_chars:                 # 尽量在词/句边界截断，别切半截词
+        cut = out[:max_chars]
+        for sep in ("。", ". ", "；", "，", " "):
+            idx = cut.rfind(sep)
+            if idx >= max_chars * 0.6:
+                cut = cut[:idx + len(sep)]
+                break
+        out = cut
+    return clean_text(out)
 
 
 def hf_card_text(url, max_chars=DESC_MAX, timeout=DESC_TIMEOUT):

@@ -204,6 +204,41 @@ class TestHuggingFaceCard(unittest.TestCase):
         self.assertEqual(F.hf_card_clean("---\nlicense: other\n---\n"), "")
         self.assertEqual(F.hf_card_clean(""), "")
 
+    def test_url_only_card_yields_nothing(self):
+        # 实测踩到的坑：LTX 的卡只有一个 playground 链接，被算成 43 字「有依据」
+        card = (
+            '---' + chr(10) + 'license: other' + chr(10) + '---' + chr(10)
+            + 'https://app.ltx.studio/ltx-2-playground/i2v' + chr(10)
+        )
+        self.assertEqual(F.hf_card_clean(card), '')
+
+    def test_link_bar_line_dropped(self):
+        card = (
+            '---' + chr(10) + 'license: apache-2.0' + chr(10) + '---' + chr(10)
+            + '[Playground](https://a) | [Tinker Cookbook](https://b)' + chr(10) + chr(10)
+            + 'Inkling 2 Mini is a general purpose multimodal model that accepts '
+            + 'text and image inputs and generates text outputs, designed for '
+            + 'efficient on-device inference in production.' + chr(10)
+        )
+        out = F.hf_card_clean(card)
+        self.assertNotIn('Playground', out)
+        self.assertNotIn('Tinker', out)
+        self.assertIn('multimodal model', out)
+
+    def test_entities_and_emphasis_stripped(self):
+        card = (
+            '---' + chr(10) + 'license: mit' + chr(10) + '---' + chr(10)
+            + 'A &amp; B &nbsp;|&nbsp; Demo &nbsp;|&nbsp; Discord' + chr(10) + chr(10)
+            + '**Bold** text with code and a link https://x.y/z inside a '
+            + 'sentence that is long enough to survive the length check.' + chr(10)
+        )
+        out = F.hf_card_clean(card)
+        self.assertNotIn('&nbsp;', out)
+        self.assertNotIn('**', out)
+        self.assertNotIn('https://', out)
+        self.assertIn('Bold text', out)
+
+
     def test_cleaned_text_still_judged_thin_if_short(self):
         # 剥完只剩几十个字符也算薄（is_thin_evidence 是唯一标准）
         from summarize import is_thin_evidence
