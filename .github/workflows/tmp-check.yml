@@ -1,0 +1,32 @@
+name: 临时·单页检查
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  c:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install beautifulsoup4
+      - run: |
+          python - <<'EOF'
+          import re, sys
+          sys.path.insert(0, "scripts")
+          import fetch_grounding as G
+          from bs4 import BeautifulSoup
+          url = "https://deepmind.google/models/gemini/"
+          html = G._fetch_html(url)
+          print("html:", "取不到" if not html else len(html))
+          if html:
+              soup = BeautifulSoup(html, "html.parser")
+              for bad in soup(G.SKIP_TAGS): bad.decompose()
+              ps = [re.sub(r"\s+", " ", p.get_text()).strip() for p in soup.find_all("p")]
+              ps = [t for t in ps if len(t) >= 20]
+              print("合格段落:", len(ps))
+              for t in ps[:6]:
+                  print("  ", "BLOCKED" if G.BOILERPLATE.search(t) else "keep   ", t[:100])
+              m = soup.find("meta", attrs={"property": "og:description"})
+              print("og:", (m.get("content")[:100] if m and m.get("content") else None))
+          print("article_text ->", repr(G.article_text(url, max_chars=150)))
+          EOF
