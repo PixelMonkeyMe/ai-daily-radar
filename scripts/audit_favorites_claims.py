@@ -15,6 +15,7 @@ import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import summarize as S  # noqa: E402
+from fetch_grounding import resolve  # noqa: E402
 
 BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SUPABASE = "https://bvhzexdluniqdwmsxaxw.supabase.co/rest/v1/favorites"
@@ -79,12 +80,21 @@ def main():
     out, wrong, timed, unresolved = {}, [], [], []
     tiers = {"high": 0, "medium": 0, "low": 0}
 
+    via_stat = {}
     for f in favs:
         url = f.get("url") or ""
         if not url:
             continue
         item = idx.get(url, {})
         desc = (item.get("description") or "").strip()
+        # 依据：历史报告多半没落盘 description，只能现取（和审计同一套取法）
+        if not desc:
+            try:
+                g = resolve({"url": url})
+                via_stat[g["via"]] = via_stat.get(g["via"], 0) + 1
+                desc = (g.get("summary") or "").strip()
+            except Exception:
+                desc = ""
         thin = S.is_thin_evidence(desc)
         body = " ".join(str(f.get(k) or "") for k in FIELDS)
         time_hit = bool(S.TIME_CLAIM.search(body))
