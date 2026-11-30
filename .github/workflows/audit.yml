@@ -28,6 +28,10 @@ jobs:
         with:
           python-version: "3.12"
 
+      - name: 装依赖
+        # 只要 bs4（文章页兜底解析正文）。其余仍是标准库，不引 Scrapling/Playwright。
+        run: pip install beautifulsoup4
+
       - name: 取审计清单
         env:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
@@ -39,6 +43,9 @@ jobs:
           fi
 
       - name: 审计
+        env:
+          # 注入 token 后 GitHub API 从 60 次/小时 升到 1000 次，审计不再被限流截断
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           if [ "${{ inputs.scope }}" = "favorites" ]; then
             python scripts/audit_reports.py --urls /tmp/urls.json | tee /tmp/audit.txt

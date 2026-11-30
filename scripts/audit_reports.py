@@ -7,11 +7,31 @@
 import glob
 import json
 import os
-import re
 import sys
+import urllib.parse
+from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from fetch_grounding import resolve  # noqa: E402
+
+
+def _host(url):
+    h = urllib.parse.urlparse(url or "").netloc
+    return h[4:] if h.startswith("www.") else h
+
+
+def _coverage(via, dead_urls):
+    """打印「依据从哪来」+「还差哪些站」，用来判断盲区有没有缩小。"""
+    total = sum(via.values())
+    api = via.get("github_api", 0) + via.get("hf_api", 0) + via.get("hn_api", 0)
+    art = via.get("article_html", 0)
+    none = via.get("none", 0)
+    covered = api + art
+    print("  依据覆盖率   : %d/%d = %.0f%%（官方 API %d · 网页正文 %d · 取不到 %d）"
+          % (covered, total, 100.0 * covered / total if total else 0, api, art, none))
+    if none:
+        top = Counter(_host(u) for u in dead_urls).most_common(6)
+        print("  仍取不到依据的站点: " + " · ".join("%s %d" % (h, n) for h, n in top))
 
 # 领域词：源里有、解读里却是另一类，说明跑偏
 DOMAIN = {
@@ -38,7 +58,9 @@ def main():
         return
     else:
         files = sorted(glob.glob("data/reports/*.json"))[-int(mode):]
-    stat = {"total": 0, "conflict": [], "noground": [], "unfetchable": [], "ok": 0}
+    stat = {"total": 0, "conflict": [], "noground": [], "unfetchable": [], "ok": 0,
+            "via": Counter()}
+    dead = []
     for f in files:
         d = json.load(open(f, encoding="utf-8"))
         for it in d.get("items", []):
@@ -47,7 +69,9 @@ def main():
                 continue
             stat["total"] += 1
             g = resolve({"url": url})
+            stat["via"][g["via"]] += 1
             if g["via"] == "none":
+                dead.append(url)
                 stat["unfetchable"].append((d["date"], it.get("title", "")[:34], url))
                 continue
             src_b = buckets(g["summary"])
@@ -66,6 +90,7 @@ def main():
     print("  ⚠️ 类别矛盾   : %d" % len(stat["conflict"]))
     print("  ❔ 依据无领域信息: %d" % len(stat["noground"]))
     print("  ❌ 取不到依据  : %d" % len(stat["unfetchable"]))
+    _coverage(stat["via"], dead)
     if stat["conflict"]:
         print("\n【类别矛盾】源说 A、解读说 B")
         for d, t, sb, gb, s in stat["conflict"][:12]:
@@ -87,7 +112,9 @@ def _audit_urls(urls):
                 gen[it["url"]] = (it.get("what") or "") + " " + (it.get("brief") or "")
 
     c = {"total": 0, "conflict": [], "agree": 0, "noground": 0,
-         "unfetchable": [], "not_in_report": 0, "with_note": 0, "omit": []}
+         "unfetchable": [], "not_in_report": 0, "with_note": 0, "omit": [],
+         "via": Counter()}
+    dead = []
     for it in urls:
         c["total"] += 1
         if it.get("has_note"):
@@ -97,8 +124,10 @@ def _audit_urls(urls):
             c["not_in_report"] += 1
             continue
         g = resolve({"url": u})
+        c["via"][g["via"]] += 1
         if g["via"] == "none":
             c["unfetchable"].append(it.get("title", "")[:40])
+            dead.append(u)
             continue
         sb, gb = buckets(g["summary"]), buckets(gen[u])
         row = (it.get("title", "")[:38], ",".join(sorted(sb)),
@@ -121,6 +150,7 @@ def _audit_urls(urls):
     print("  ❔ 依据无领域信息: %d" % c["noground"])
     print("  ❌ 取不到依据  : %d" % len(c["unfetchable"]))
     print("  ➖ 不在任何报告里: %d" % c["not_in_report"])
+    _coverage(c["via"], dead)
     for label, rows in (("【P0 编造】", c["conflict"]), ("【P1 遗漏】", c["omit"])):
         if not rows:
             continue
@@ -128,10 +158,6 @@ def _audit_urls(urls):
         for t, sb2, gb2, src2, note in rows[:15]:
             print("  %s %-38s 源=%s 生成=%s" % ("★" if note else " ", t, sb2, gb2))
             print("      依据: " + src2)
-    if False:
-        for t, sb, gb, src, note in c["conflict"][:15]:
-            print("  %s %-38s 源=%s 生成=%s" % ("★" if note else " ", t, sb, gb))
-            print("      依据: " + src)
 
 
 if __name__ == "__main__":

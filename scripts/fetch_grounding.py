@@ -1,17 +1,135 @@
 #!/usr/bin/env python3
-"""按 url 取「可核验的依据」——只用官方 API，不抓页面、不烧 LLM。
+"""按 url 取「可核验的依据」——官方 API 优先，文章页兜底抓正文。不烧 LLM。
 
 输出 {url: {"summary": 摘要, "tags": [...], "via": 来源接口}}
 拿不到就返回 {"summary": "", "via": "none"}，由上层决定「依据不足」怎么标注。
+
+via 取值：
+  github_api / hf_api / hn_api  官方 API（首选，永远优先）
+  article_html                  普通文章页，抓 HTML 正文（兜底）
+  none                          都取不到
+已有官方 API 的站点（GitHub/HF/HN）API 失败时**不回落到抓页面**，避免把噪声当依据。
 """
 import json
+import os
 import re
 import sys
+import time
 import urllib.parse
 import urllib.request
 
 UA = {"User-Agent": "ai-daily-radar-grounding/1.0"}
 TIMEOUT = 12
+# GitHub 匿名 60 次/小时，审计上百条必然打穿；有 token 就用（Actions 里自带）
+GH_TOKEN = (os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or "").strip()
+
+# ─── 文章页兜底 ───────────────────────────────────────────────
+PAGE_UA = {
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                  "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
+}
+ARTICLE_MAX = 400        # 正文截断长度（字）
+ARTICLE_MIN = 60         # 少于这个字数算没取到
+HTML_CAP = 800_000       # 只读前 800KB，够正文了
+THROTTLE = 0.3           # 同站两次抓取的最小间隔（秒）
+# 正文容器候选，按优先级；命中「有 ≥120 字段落」即采用
+ARTICLE_SELECTORS = ("article", "div.article-content", "div.article",
+                     "div.post-content", "div.entry-content",
+                     "div.rich_media_content", "div.content", "main", "body")
+SKIP_TAGS = ("script", "style", "nav", "header", "footer", "aside", "form",
+             "noscript", "svg")
+# 段落级噪声：署名、导流、版权
+NOISE = re.compile(r"发自|公众号|扫码|关注我们|责任编辑|本文来自|点击查看|"
+                   r"更多精彩|原标题|上一篇|下一篇|相关阅读|免责声明")
+# 这些站点压根不返回正文，抓了也是白抓
+NO_ARTICLE_HOSTS = ("twitter.com", "x.com", "youtube.com", "youtu.be",
+                    "m.youtube.com", "weibo.com", "mp.weixin.qq.com")
+
+_last_hit = {}
+
+
+def _throttle(host):
+    prev = _last_hit.get(host)
+    if prev is not None:
+        wait = THROTTLE - (time.time() - prev)
+        if wait > 0:
+            time.sleep(wait)
+    _last_hit[host] = time.time()
+
+
+def _fetch_html(url):
+    """取 HTML 原文。失败返回 None（不抛异常，由调用方判空）。"""
+    host = urllib.parse.urlparse(url).netloc
+    if host in NO_ARTICLE_HOSTS:
+        return None
+    _throttle(host)
+    try:
+        req = urllib.request.Request(url, headers=PAGE_UA)
+        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+            if r.status != 200:
+                return None
+            raw = r.read(HTML_CAP)
+            charset = r.headers.get_content_charset()
+    except Exception:
+        return None
+    for enc in ([charset] if charset else []) + ["utf-8", "gb18030"]:
+        try:
+            return raw.decode(enc)
+        except (UnicodeDecodeError, LookupError):
+            continue
+    return raw.decode("utf-8", "replace")
+
+
+def _clean(s):
+    return re.sub(r"\s+", " ", s or "").strip()
+
+
+def _paragraphs(soup):
+    """取正文段落：优先文章容器，逐段过滤噪声与重复。"""
+    for sel in ARTICLE_SELECTORS:
+        node = soup.select_one(sel)
+        if node is None:
+            continue
+        paras, seen, total = [], set(), 0
+        for p in node.find_all("p"):
+            t = _clean(p.get_text())
+            if len(t) < 20 or NOISE.search(t) or t in seen:
+                continue
+            seen.add(t)
+            paras.append(t)
+            total += len(t)
+        if total >= 120:
+            return paras
+    return []
+
+
+def article(url):
+    """抓普通文章页正文首段（≤400 字）。这是 API 取不到时的兜底。"""
+    from bs4 import BeautifulSoup
+
+    html = _fetch_html(url)
+    if not html:
+        return None
+    try:
+        soup = BeautifulSoup(html, "html.parser")
+    except Exception:
+        return None
+    for bad in soup(SKIP_TAGS):
+        bad.decompose()
+
+    body = _clean(" ".join(_paragraphs(soup)))[:ARTICLE_MAX]
+    if len(body) >= ARTICLE_MIN:
+        return {"summary": body, "tags": [], "via": "article_html"}
+
+    # 段落不够（产品页、聚合页）：退到 og:description / meta description
+    for attr, val in (("property", "og:description"), ("name", "description")):
+        m = soup.find("meta", attrs={attr: val})
+        desc = _clean(m.get("content")) if m and m.get("content") else ""
+        if len(desc) >= 30:
+            return {"summary": desc[:ARTICLE_MAX], "tags": [], "via": "article_html"}
+    return None
 
 
 def _get(url, headers=None):
@@ -27,7 +145,10 @@ def _get(url, headers=None):
 
 
 def gh(slug):
-    d = _get("https://api.github.com/repos/" + slug)
+    headers = {"Accept": "application/vnd.github+json"}
+    if GH_TOKEN:
+        headers["Authorization"] = "Bearer " + GH_TOKEN
+    d = _get("https://api.github.com/repos/" + slug, headers)
     if not d or d.get("message"):
         return None
     parts = []
@@ -80,25 +201,36 @@ def hn(url):
             "tags": [], "via": "hn_api"}
 
 
+def _none():
+    return {"summary": "", "tags": [], "via": "none"}
+
+
 def resolve(item):
     url = (item.get("url") or "").strip()
     if not url:
-        return {"summary": "", "tags": [], "via": "none"}
+        return _none()
+    api_host = False          # 命中官方 API 站点：失败也不抓页面
     m = re.match(r"https?://github\.com/([^/]+/[^/#?]+)", url)
     if m:
+        api_host = True
         r = gh(m.group(1))
         if r:
             return r
     m = re.match(r"https?://huggingface\.co/(?:models/)?([^/]+/[^/#?]+)", url)
     if m:
+        api_host = True
         r = hf(m.group(1))
         if r:
             return r
     if "news.ycombinator.com" in url or "ycombinator" in url:
+        api_host = True
         r = hn(url)
         if r:
             return r
-    return {"summary": "", "tags": [], "via": "none"}
+    if api_host:
+        return _none()
+    r = article(url)
+    return r or _none()
 
 
 def main():
