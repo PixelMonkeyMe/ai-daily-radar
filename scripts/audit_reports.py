@@ -30,8 +30,14 @@ def _coverage(via, dead_urls):
     print("  依据覆盖率   : %d/%d = %.0f%%（官方 API %d · 网页正文 %d · 取不到 %d）"
           % (covered, total, 100.0 * covered / total if total else 0, api, art, none))
     if none:
-        top = Counter(_host(u) for u in dead_urls).most_common(6)
-        print("  仍取不到依据的站点: " + " · ".join("%s %d" % (h, n) for h, n in top))
+        hosts = Counter(_host(u) for u in dead_urls)
+        print("  仍取不到依据的站点: " +
+              " · ".join("%s %d" % (h, n) for h, n in hosts.most_common(6)))
+        # 大头之外的单条失败通常是已删除页面，列出便于核实
+        big = hosts.most_common(1)[0][0]
+        odd = [u for u in dead_urls if _host(u) != big][:5]
+        for u in odd:
+            print("    · " + u[:96])
 
 # 领域词：源里有、解读里却是另一类，说明跑偏
 DOMAIN = {
