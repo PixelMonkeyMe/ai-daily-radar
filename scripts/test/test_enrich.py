@@ -36,17 +36,22 @@ def _items():
 
 class TestEnrichDegradation(unittest.TestCase):
     def setUp(self):
-        self.orig = F.article_text
+        self.orig = (F.article_text, F.article_excerpt)
         self.calls = []
 
     def tearDown(self):
-        F.article_text = self.orig
+        F.article_text, F.article_excerpt = self.orig
 
     def _patch(self, fn):
         def wrapper(url, max_chars=500, timeout=8):
             self.calls.append(url)
             return fn(url, max_chars, timeout)
+
+        def wrapper_ex(url, title="", max_chars=900, timeout=8):
+            self.calls.append(url)
+            return fn(url, max_chars, timeout)
         F.article_text = wrapper
+        F.article_excerpt = wrapper_ex
 
     def test_success_fills_and_truncates(self):
         self._patch(lambda u, m, t: GOOD)
@@ -351,8 +356,11 @@ class TestHuggingFaceFetchDegradation(unittest.TestCase):
 
 class TestSourceDispatch(unittest.TestCase):
     def test_hf_goes_to_card_others_to_article(self):
-        orig_a, orig_h = F.article_text, F.hf_card_text
+        orig_a, orig_h = (F.article_text, F.article_excerpt), F.hf_card_text
         F.article_text = lambda u, m=500, t=8: "ARTICLE:" + u
+        seen = {}
+        F.article_excerpt = lambda u, title="", m=900, t=8: (
+            seen.setdefault("title", title) or "ARTICLE:" + u)
         F.hf_card_text = lambda u, m=500, t=8: "CARD:" + u
         try:
             self.assertTrue(F._source_text(
@@ -361,8 +369,10 @@ class TestSourceDispatch(unittest.TestCase):
             self.assertTrue(F._source_text(
                 {"source": "量子位", "url": "https://www.qbitai.com/1.html"}
             ).startswith("ARTICLE:"))
+            # 关键：标题要传给截断器，才能挑到相关段落
+            self.assertEqual(seen.get("title"), "")
         finally:
-            F.article_text, F.hf_card_text = orig_a, orig_h
+            (F.article_text, F.article_excerpt), F.hf_card_text = orig_a, orig_h
 
 
 if __name__ == "__main__":

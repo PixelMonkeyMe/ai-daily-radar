@@ -25,9 +25,12 @@ except Exception:  # pragma: no cover
         return False
 
 try:
-    from fetch_grounding import article_text
+    from fetch_grounding import article_text, article_excerpt
 except Exception:  # pragma: no cover
     def article_text(url, max_chars=500, timeout=8):
+        return ""
+
+    def article_excerpt(url, title="", max_chars=900, timeout=8):
         return ""
 
 try:
@@ -55,7 +58,7 @@ RSS_MAX_HOURS = 48          # RSS 只保留 48h 内的条目
 # 国内媒体的 RSS 摘要常常只有几个字（「沙利文报告」这种），下游会判成「依据薄」而
 # 不给行业价值。正文其实抓得到，所以摘要薄时补一次正文当 description。
 # 硬约束：失败/超时一律保留原摘要，绝不抛错，绝不影响当天日报。
-DESC_MAX = 500              # 补抓后写回 description 的字数上限（不把全文塞进 prompt）
+DESC_MAX = 900              # 补抓后写回 description 的字数上限（不把全文塞进 prompt）
 DESC_TIMEOUT = 8            # 单页抓取超时（秒）
 DESC_BUDGET = 60            # 整批总预算（秒），超了就放弃剩下的
 DESC_WORKERS = 4            # 并发上限
@@ -377,7 +380,9 @@ def _source_text(item, max_chars=DESC_MAX, timeout=DESC_TIMEOUT):
     """按来源选正文来源：HF 读模型卡，其余读文章页。"""
     if item.get("source") == "HuggingFace 热门模型":
         return hf_card_text(item.get("url", ""), max_chars, timeout)
-    return article_text(item.get("url", ""), max_chars, timeout)
+    # 首段 + 与标题相关的段落：只看开头会漏掉结论（结论常在后文）
+    return article_excerpt(item.get("url", ""), item.get("title", ""),
+                           max_chars, timeout)
 
 
 def enrich_thin_descriptions(items, budget=DESC_BUDGET, workers=DESC_WORKERS):

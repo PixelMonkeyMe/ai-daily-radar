@@ -109,6 +109,70 @@ def _paragraphs(soup):
     return []
 
 
+_CJK_STOP = {"我们", "他们", "这个", "那个", "什么", "一个", "可以", "已经",
+             "但是", "因为", "所以", "如果", "就是", "没有", "不是", "开始"}
+
+
+def _title_keywords(title):
+    """从标题抽关键词：中文 2-3 字片段 + 拉丁词，用于挑相关段落"""
+    kws = []
+    for run in re.findall(r"[一-鿿]{2,}", title or ""):
+        for n in (3, 2):
+            for i in range(len(run) - n + 1):
+                w = run[i:i + n]
+                if w not in _CJK_STOP and w not in kws:
+                    kws.append(w)
+    for w in re.findall(r"[A-Za-z][A-Za-z0-9.+-]{2,}", title or ""):
+        if w.lower() not in kws:
+            kws.append(w.lower())
+    return kws[:24]
+
+
+def article_excerpt(url, title="", max_chars=900, timeout=TIMEOUT):
+    """首段 + 与标题相关的 2-3 段，总长有上限。
+
+    只看开头 N 字常常错过关键信息（结论往往在后文），按标题相关度补几段；
+    但仍然绝不把全文塞进 prompt。
+    """
+    from bs4 import BeautifulSoup
+
+    html = _fetch_html(url, timeout=timeout)
+    if not html:
+        return ""
+    try:
+        soup = BeautifulSoup(html, "html.parser")
+    except Exception:
+        return ""
+    for bad in soup(SKIP_TAGS):
+        bad.decompose()
+    paras = _paragraphs(soup)
+    if not paras:
+        return article_text(url, max_chars, timeout)
+
+    kws = _title_keywords(title)
+    scored = []
+    for idx, p_ in enumerate(paras[1:], start=1):
+        low = p_.lower()
+        score = sum(1 for k in kws if k in low)
+        if score:
+            scored.append((score, idx))
+    scored.sort(key=lambda x: (-x[0], x[1]))
+    # 首段打头，其后按相关度补段，直到用满预算（最多 8 段）
+    order = [0] + [idx for _, idx in scored if idx != 0][:20]
+    ordered = [paras[i] for i in order]
+
+    out, total = [], 0
+    for p_ in ordered:
+        if total >= max_chars:
+            break
+        room = max_chars - total
+        piece = p_ if len(p_) <= room else p_[:room]
+        out.append(piece)
+        total += len(piece)
+    text = _clean(" ".join(out))
+    return text if len(text) >= ARTICLE_MIN else article_text(url, max_chars, timeout)
+
+
 def article_text(url, max_chars=ARTICLE_MAX, timeout=TIMEOUT):
     """抓文章页正文纯文本并截断。取不到（或太短）返回空串。
 

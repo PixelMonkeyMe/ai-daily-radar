@@ -613,6 +613,71 @@ def assertions_in(text):
     return out
 
 
+# ─── 行业价值的「无源外推」检测 ────────────────────────────────
+# 「智慧高速 → 车路云 → 路侧设备」这类链条不是从原文读出来的，是从行业先验补的。
+# 它读起来最专业，也最难被发现，所以必须机械检查：行业判断里出现的实体/技术词，
+# 原文没有，就不能当事实说。
+DOMAIN_TERMS_PATH = os.path.join(BASE, "data", "sources", "domain_terms.json")
+_DOMAIN_CFG = None
+_UNSOURCED_INDUSTRY_NOTE = "原文未涉及对本行业的具体影响。"
+
+
+def domain_terms():
+    global _DOMAIN_CFG
+    if _DOMAIN_CFG is None:
+        try:
+            with open(DOMAIN_TERMS_PATH, encoding="utf-8") as f:
+                _DOMAIN_CFG = json.load(f) or {}
+        except Exception as e:
+            print("  行业词表读取失败（跳过外推检测）:", e)
+            _DOMAIN_CFG = {}
+    return _DOMAIN_CFG
+
+
+def unsourced_terms(text, evidence):
+    """文本里出现的行业实体/技术词，原文里没有的"""
+    cfg = domain_terms()
+    ev = (evidence or "").lower()
+    hits = []
+    for t in cfg.get("terms", []):
+        if t.lower() in (text or "").lower() and t.lower() not in ev:
+            if t not in hits:
+                hits.append(t)
+    # 大写缩写（V2X/RSU/BIM…）同样要在原文出现
+    for m in re.finditer(r"([A-Z][A-Za-z0-9]{1,7})", text or ""):
+        tok = m.group(1)
+        if tok.lower() not in ev and tok not in hits:
+            hits.append(tok)
+    return hits
+
+
+def ground_industry_use(item):
+    """删掉行业价值里无源外推的句子。返回被删掉的词，供标注。
+
+    逐句判定：句中出现原文没有的实体/技术词 → 整句删掉；
+    删空就换成一句如实的「原文未涉及」，绝不留空、也绝不硬凑。
+    """
+    text = str(item.get("industry_use") or "")
+    if not text:
+        return []
+    ev = item.get("description") or ""
+    kept, removed = [], []
+    for sent in re.split(r"(?<=[。；;！!？?])", text):
+        s = sent.strip()
+        if not s:
+            continue
+        bad = unsourced_terms(s, ev)
+        if bad:
+            removed.extend(x for x in bad if x not in removed)
+            continue
+        kept.append(s)
+    if not removed:
+        return []
+    item["industry_use"] = "".join(kept).strip() or _UNSOURCED_INDUSTRY_NOTE
+    item["industry_unsourced"] = removed
+    return removed
+
+
 # 历史条目的标记文案：说清「为什么不可信」，因为它是 AI 拿旧知识下的判断
 UNVERIFIED_LABEL = "AI 基于旧知识的判断，未经核验"
 
@@ -653,7 +718,7 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
             薄依据或核验不到 = low。
     """
     stats = {"time": 0, "denial": 0, "verified": 0, "unverified": 0,
-             "conflict": 0, "leftover": 0}
+             "conflict": 0, "leftover": 0, "industry": 0}
     verified_budget = cap
     guard_deadline = time.time() + 60       # 整批核验总预算，超了就当「未能核实」
     for a in analyzed:
@@ -728,6 +793,15 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
             base = str(a.get("assessment") or "").rstrip("。 ，,；;、. ")
             a["assessment"] = (base + "。" + note) if base else note
 
+        # 行业价值不能凭空外推：原文没有的实体/技术词，整句删掉
+        removed_terms = ground_industry_use(a)
+        if removed_terms:
+            stats["industry"] += 1
+            note = ("行业判断缺少原文依据，已移除：%s。"
+                    % "、".join(removed_terms[:4]))
+            base = str(a.get("assessment") or "").rstrip("。 ，,；;、. ")
+            a["assessment"] = (base + "。" + note) if base else note
+
         # 依据说 A、解读说 B：Sulphur-3（text-to-video 被写成文本模型）就是这一类
         conflict = modality_conflict(a)
         if conflict:
@@ -761,7 +835,8 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
             a["claim_unverified"] = [s for _, s in leftover[:3]]
 
         verified = a.get("verify_status") == "found"
-        if thin or (had_denial and not verified) or leftover or conflict:
+        if (thin or (had_denial and not verified) or leftover or conflict
+                or removed_terms):
             a["confidence"] = "low"
         elif had_time or had_denial:
             a["confidence"] = "medium"
