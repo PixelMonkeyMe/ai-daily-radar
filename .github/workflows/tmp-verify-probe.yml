@@ -1,0 +1,42 @@
+name: 临时·核验源探测
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install beautifulsoup4
+      - name: 官方源可拓性
+        run: |
+          python - <<'EOF'
+          import sys, time
+          sys.path.insert(0, "scripts")
+          from fetch_grounding import article_text
+          urls = [
+            "https://blog.google/technology/ai/rss/",
+            "https://blog.google/technology/ai/",
+            "https://blog.google/search/?q=Neon",
+            "https://deepmind.google/blog/rss.xml",
+            "https://deepmind.google/discover/blog/",
+            "https://openai.com/news/rss.xml",
+            "https://openai.com/news/",
+            "https://www.anthropic.com/news",
+            "https://www.anthropic.com/rss.xml",
+            "https://qwen.ai/blog",
+            "https://ai.meta.com/blog/",
+            "https://blogs.microsoft.com/ai/",
+            "https://html.duckduckgo.com/html/?q=Gemini+4+Neon",
+            "https://www.bing.com/search?q=Gemini+4+Neon",
+            "https://duckduckgo.com/html/?q=Gemini+4+Neon",
+          ]
+          for u in urls:
+              t0 = time.time()
+              t = article_text(u, max_chars=400, timeout=10)
+              hit = [w for w in ("Neon", "Gemini", "Claude", "Qwen") if w.lower() in t.lower()]
+              print("%-56s %4.1fs %4d字 命中=%s" % (u[:56], time.time()-t0, len(t), hit))
+              if t:
+                  print("      " + t[:110].replace("\n", " "))
+          EOF
