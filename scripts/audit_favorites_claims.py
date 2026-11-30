@@ -77,24 +77,28 @@ def main():
     except ValueError:
         budget = 60
     deadline = time.time() + 300
-    out, wrong, timed, unresolved = {}, [], [], []
+    out, wrong, timed, unresolved, lows = {}, [], [], [], []
     tiers = {"high": 0, "medium": 0, "low": 0}
 
     via_stat = {}
+    low_reason = {}
     for f in favs:
         url = f.get("url") or ""
         if not url:
             continue
         item = idx.get(url, {})
         desc = (item.get("description") or "").strip()
+        via = "report"
         # 依据：历史报告多半没落盘 description，只能现取（和审计同一套取法）
         if not desc:
             try:
                 g = resolve({"url": url})
-                via_stat[g["via"]] = via_stat.get(g["via"], 0) + 1
+                via = g["via"]
                 desc = (g.get("summary") or "").strip()
             except Exception:
+                via = "error"
                 desc = ""
+            via_stat[via] = via_stat.get(via, 0) + 1
         thin = S.is_thin_evidence(desc)
         body = " ".join(str(f.get(k) or "") for k in FIELDS)
         time_hit = bool(S.TIME_CLAIM.search(body))
@@ -128,6 +132,11 @@ def main():
         else:
             conf = "high"
         tiers[conf] += 1
+        if conf == "low":
+            reason = ("取不到依据" if via in ("none", "error", "") else "依据过薄/未核实")
+            low_reason[reason] = low_reason.get(reason, 0) + 1
+            if len(lows) < 10:
+                lows.append((f, via))
         out[url] = {"level": conf, "label": CONF_LABEL[conf],
                     "status": status, "note": note, "source": source}
 
