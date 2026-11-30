@@ -1,0 +1,63 @@
+name: 临时·官方源核准
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests
+      - name: 官方 URL 逐个核准
+        run: |
+          python - <<'EOF'
+          import requests, time, re
+          UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+                                "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
+          urls = [
+            # Google / DeepMind
+            "https://blog.google/technology/ai/",
+            "https://blog.google/products/gemini/",
+            "https://blog.google/search/?q=Neon",
+            "https://blog.google/innovation-and-ai/",
+            "https://deepmind.google/models/model-cards/gemini-4-neon/",
+            "https://deepmind.google/models/",
+            "https://deepmind.google/discover/blog/",
+            # OpenAI
+            "https://openai.com/news/",
+            "https://openai.com/index/",
+            # Anthropic
+            "https://www.anthropic.com/news",
+            "https://docs.anthropic.com/en/docs/about-claude/models/overview",
+            # Meta / Microsoft
+            "https://ai.meta.com/blog/",
+            "https://blogs.microsoft.com/ai/",
+            "https://azure.microsoft.com/en-us/blog/",
+            # 国内
+            "https://qwen.ai/blog",
+            "https://www.alibabacloud.com/blog",
+            "https://github.com/QwenLM",
+            "https://www.deepseek.com/",
+            "https://github.com/deepseek-ai",
+            "https://www.moonshot.cn/",
+            "https://platform.moonshot.cn/",
+            "https://www.volcengine.com/",
+            "https://github.com/bytedance",
+            "https://www.zhipuai.cn/",
+            "https://github.com/THUDM",
+            "https://www.sensetime.com/",
+          ]
+          for u in urls:
+              t0 = time.time()
+              try:
+                  r = requests.get(u, headers=UA, timeout=12, allow_redirects=True)
+                  b = r.text or ""
+                  print("%-64s %3d %7d字 %4.1fs Neon=%-5s title=%s" % (
+                      u[:64], r.status_code, len(b), time.time()-t0,
+                      "Neon" in b,
+                      (re.search(r"<title>(.*?)</title>", b, re.S).group(1).strip()[:40]
+                       if re.search(r"<title>(.*?)</title>", b, re.S) else "-")))
+              except Exception as e:
+                  print("%-64s ERR %-16s %s" % (u[:64], type(e).__name__, str(e)[:40]))
+          EOF
