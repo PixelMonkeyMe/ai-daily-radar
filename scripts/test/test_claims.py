@@ -204,6 +204,47 @@ class TestEvidenceStrength(unittest.TestCase):
             S.verify_item, S.VERIFY_ENABLED = orig_verify, orig_flag
 
 
+class TestSourceProvenance(unittest.TestCase):
+    """拼出来的地址绝不能冒充「找到的证据」"""
+
+    def _run(self, origin):
+        orig = S.verify_item
+        S.verify_item = lambda i, deadline=None, o=origin: {
+            "status": "found", "evidence": "gemini 4 neon", "strength": "page_text",
+            "origin": o,
+            "source": "https://deepmind.google/models/model-cards/gemini-4-neon/"}
+        try:
+            it = item(assessment="Gemini官方未发布‘Neon’版本。")
+            S.apply_claim_guards([it])
+            return it
+        finally:
+            S.verify_item = orig
+
+    def test_probe_url_is_not_reported_as_source(self):
+        it = self._run("probe")
+        self.assertIsNone(it.get("verify_source"))          # 不许冒充
+        self.assertIn("verify_probe_url", it)               # 但要留痕
+        self.assertIn("模板推导", it["assessment"])          # 且对读者交代
+
+    def test_map_url_is_reported_as_source(self):
+        it = self._run("map")
+        self.assertEqual(it.get("verify_source"),
+                         "https://deepmind.google/models/model-cards/gemini-4-neon/")
+        self.assertNotIn("verify_probe_url", it)
+
+    def test_verify_item_marks_origin(self):
+        html = ("<html><body><p>Gemini 4 Neon is a model released by Google "
+                "DeepMind for complex coding and reasoning tasks.</p></body></html>")
+        orig = S._fetch_raw
+        S._fetch_raw = lambda url, timeout=8: (200, html)
+        try:
+            r = S.verify_item({"title": "Gemini 4 Neon"}, deadline=None)
+            self.assertIn(r["origin"], ("map", "probe"))
+            self.assertEqual(r["strength"], "page_text")
+        finally:
+            S._fetch_raw = orig
+
+
 class TestOfficialMap(unittest.TestCase):
     """厂商 → 官方来源：映射表驱动，不走开放式搜索"""
 

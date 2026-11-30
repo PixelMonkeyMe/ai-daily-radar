@@ -483,20 +483,26 @@ def verify_item(item, deadline=None, timeout=VERIFY_TIMEOUT):
         return {"status": "unmapped", "evidence": "", "source": "", "checked": 0}
 
     slugs = _slug_candidates(title)
+    # origin: map = 来源表里写死的地址；probe = 按路径模板 + 标题拼出来的试验地址
     urls = []
     for src in sorted(entry.get("sources", []), key=lambda x: x.get("tier", 9)):
         tpl = src.get("url") or ""
         if "{slug}" in tpl:
-            urls.extend(tpl.replace("{slug}", s) for s in slugs)
+            urls.extend((tpl.replace("{slug}", s), "probe") for s in slugs)
         else:
-            urls.append(tpl)
-    urls = list(dict.fromkeys(urls))
+            urls.append((tpl, "map"))
+    seen, uniq = set(), []
+    for u, org in urls:
+        if u not in seen:
+            seen.add(u)
+            uniq.append((u, org))
+    urls = uniq
 
     phrases = _entity_phrases(title)
     if not phrases:
         return {"status": "unmapped", "evidence": "", "source": "", "checked": 0}
     checked = 0
-    for url in urls[:5]:
+    for url, origin in urls[:5]:
         if time.time() > deadline:
             break
         status, body = _fetch_raw(url, timeout=timeout)
@@ -509,7 +515,7 @@ def verify_item(item, deadline=None, timeout=VERIFY_TIMEOUT):
             in_text = _page_match(_readable_paragraphs(body), phrases, [])
             strength = "page_text" if in_text else "page_html"
             return {"status": "found", "evidence": hit, "source": url,
-                    "checked": checked, "strength": strength}
+                    "origin": origin, "checked": checked, "strength": strength}
     return {"status": "none", "evidence": "", "source": "",
             "checked": checked or len(urls[:5]), "strength": "none"}
 
@@ -671,17 +677,25 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
                 stats["verified"] += 1
                 host = urllib.parse.urlparse(result["source"]).netloc.replace("www.", "")
                 strength = result.get("strength") or "page_html"
+                origin = result.get("origin") or "probe"
                 a["verify_strength"] = strength
+                # 只有「来源表里写死的地址」才配叫 verify_source；
+                # 按模板拼出来的试验地址单独记，绝不冒充找到的证据
+                if origin == "map":
+                    a["verify_source"] = result["source"]
+                    where = host
+                else:
+                    a["verify_probe_url"] = result["source"]
+                    where = "%s（地址按官方路径模板推导后实测打开，非搜索引擎返回）" % host
                 if strength == "page_text":
                     note = ("核验：官方页面正文中读到「%s」，见 %s。"
-                            % (result["evidence"], host))
+                            % (result["evidence"], where))
                 elif strength == "search_title":
                     note = ("核验：搜索引擎返回官方同名页面「%s」（未读页面正文），见 %s。"
-                            % (result["evidence"], host))
+                            % (result["evidence"], where))
                 else:
                     note = ("核验：官方页面可访问且页面源中出现「%s」，"
-                            "但正文为动态渲染、未读到正文；见 %s。"
-                            % (result["evidence"], host))
+                            "但未读到正文段落；见 %s。" % (result["evidence"], where))
             else:
                 stats["unverified"] += 1
                 if status == "disabled":
@@ -702,8 +716,6 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
                     a[k], _ = _strip_denial_sentences(a[k])
             a["verify_note"] = note
             a["verify_status"] = status
-            if result.get("source"):
-                a["verify_source"] = result["source"]
             base = str(a.get("assessment") or "").rstrip("。 ，,；;、. ")
             a["assessment"] = (base + "。" + note) if base else note
 

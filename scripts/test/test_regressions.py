@@ -133,11 +133,15 @@ class TestGeminiNeon(RegressionBase):
     def test_verified_denial_rewritten_with_evidence(self):
         def verify(i, deadline=None):
             return {"status": "found", "evidence": "gemini 4 neon",
+                    "strength": "page_text", "origin": "probe",
                     "source": "https://deepmind.google/models/model-cards/gemini-4-neon/"}
         item = self._run(verify)
         self.assertNotIn("官方未发布", item["assessment"])
-        self.assertIn("官方已发布", item["assessment"])
+        self.assertIn("正文中读到", item["assessment"])
         self.assertIn("deepmind.google", item["assessment"])
+        # 拼出来的地址必须交代来源，且不许写进 verify_source 冒充找到的证据
+        self.assertIn("模板推导", item["assessment"])
+        self.assertIsNone(item.get("verify_source"))
         self.assertEqual(item["confidence"], "medium")
 
 
