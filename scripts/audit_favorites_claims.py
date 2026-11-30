@@ -149,6 +149,21 @@ def main():
             low_reason[reason] = low_reason.get(reason, 0) + 1
             if len(lows) < 10:
                 lows.append((f, via))
+        # 逐句出处：只对有原文可核的条目做；原文缺失时单独标「无原文可核」
+        prov = {"status": "no_evidence", "unsourced": []}
+        if len(desc) >= S._PROVENANCE_MIN_DESC:
+            bad = []
+            for fld in ("industry_use", "what", "capability", "assessment"):
+                for sent in S._split_sentences(f.get(fld) or ""):
+                    if len(re.sub(r"\W", "", sent)) < 8:
+                        continue
+                    r = S.sentence_provenance(sent, desc, f.get("extra") or "")
+                    if r["level"] == "unsourced" and r["missing"]:
+                        bad.append({"field": fld, "sentence": sent[:90],
+                                    "missing": r["missing"][:3],
+                                    "fragment": r["fragment"]})
+            prov = {"status": "checked", "unsourced": bad[:3]}
+
         unsupported = S.unsupported_assertions(f)
         out[url] = {"level": conf, "label": CONF_LABEL[conf],
                     "status": status, "note": note, "source": source,
@@ -156,7 +171,8 @@ def main():
                                   and origin != "map" else ""),
                     "unverified_claim": unsupported[0][1] if unsupported else "",
                     "claim_label": (S.claim_label(unsupported[0][1])
-                                    if unsupported else "")}
+                                    if unsupported else ""),
+                    "provenance": prov}
 
         if status == "found":
             wrong.append((f, _sentence_hit(body, S.DENIAL_CLAIM), note, source))

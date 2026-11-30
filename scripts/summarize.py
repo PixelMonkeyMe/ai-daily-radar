@@ -678,6 +678,75 @@ def ground_industry_use(item):
     return removed
 
 
+# ─── 逐句出处核对 ───────────────────────────────────────────────
+# 目标不是判「对不对」（需要领域知识），而是判「这句话在原文里有没有对应》——
+# 后者不需要知识，可以机械做。
+#
+# 但校准结果很关键：中文改写天然低重叠。实测 155 句里，仅靠字符 n-gram 重合度，
+# 能把 V2X 那句（0.06）抓到的阈值，会把 78% 的句子都判成无源——那是噪音。
+# 所以判定用「锚点」：句中的具体实体/技术词/数字，原文一个都没有 → 才算无源。
+# 重合度仍然算，用来展示「最接近的原文片段」，供人核对，但不单独用于判定。
+_PROVENANCE_MIN_DESC = 60          # 原文短于这个字数，无从核对，直接无源
+
+
+def _char_grams(s, n=2):
+    t = re.sub(r"[\s\W_]+", "", (s or "").lower())
+    return {t[i:i + n] for i in range(len(t) - n + 1)} if len(t) >= n else {t}
+
+
+def _split_sentences(t):
+    return [x.strip() for x in re.split(r"(?<=[。；;！!？?])", t or "") if x.strip()]
+
+
+def _anchors(sent):
+    """句中的具体锚点：行业词、大写缩写、数字、拉丁专名"""
+    out = []
+    for t in domain_terms().get("terms", []):
+        if t.lower() in (sent or "").lower():
+            out.append(t)
+    for m in re.finditer(r"([A-Z][A-Za-z0-9]{1,9})", sent or ""):
+        if m.group(1) not in out:
+            out.append(m.group(1))
+    # 数字不作为锚点：来源里是 29000，解读写「2.9 万」，字符串对不上；
+    # 而且数字派生方式多样，硬比只会制造噪音。要抓的是实体/技术词。
+    return out
+
+
+def best_source_fragment(sent, evidence):
+    """最接近的一句原文（仅用于展示，不参与判定）"""
+    gs = _char_grams(sent)
+    best, best_score = "", 0.0
+    for src in _split_sentences(evidence):
+        gsrc = _char_grams(src)
+        if not gsrc:
+            continue
+        cov = len(gs & gsrc) / len(gs) if gs else 0.0
+        if cov > best_score:
+            best, best_score = src, cov
+    return best, round(best_score, 2)
+
+
+def sentence_provenance(sent, evidence, extra=""):
+    """单句核对：sourced / unsourced / unknown + 缺失锚点 + 最接近的原文片段。
+
+    extra 是同一条目的结构化字段（如 GitHub 星数、HF 下载量）——数字锚点要在
+    这里也能找到，否则「热度 2.9 万星」这种正确陈述会被误判无源。
+    """
+    ev = (evidence or "").strip()
+    pool = (ev + " " + (extra or "")).lower()
+    if len(ev) < _PROVENANCE_MIN_DESC:
+        return {"level": "unsourced", "missing": [], "coverage": 0.0,
+                "fragment": "", "why": "原文过短或缺失，无从核对"}
+    anchors = _anchors(sent)
+    missing = [a for a in anchors if a.lower() not in pool]
+    frag, cov = best_source_fragment(sent, ev)
+    if anchors and len(missing) == len(anchors):
+        return {"level": "unsourced", "missing": missing[:4], "coverage": cov,
+                "fragment": frag[:80], "why": "句中的具体名词原文均未出现"}
+    return {"level": "sourced", "missing": missing[:4], "coverage": cov,
+            "fragment": frag[:80], "why": ""}
+
+
 # 历史条目的标记文案：说清「为什么不可信」，因为它是 AI 拿旧知识下的判断
 UNVERIFIED_LABEL = "AI 基于旧知识的判断，未经核验"
 

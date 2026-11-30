@@ -62,7 +62,7 @@ DIGESTS_OUT = os.path.join(DOCS, "digests")
 
 STARS = {1: "1/5", 2: "2/5", 3: "3/5", 4: "4/5", 5: "5/5"}
 
-CSS_VER = "3.3d-18"
+CSS_VER = "3.3d-19"
 CSS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "style.css")
 with open(CSS_PATH, encoding="utf-8") as _f:
     CSS = _f.read()

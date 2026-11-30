@@ -2,7 +2,7 @@
    依赖: 无。消费方: 全部页面。API 见底部 window.ADR；可变状态（sb/cache/currentUser 等）为模块私有。 */
 (function () {
   /* ── 版本号（唯一来源：升级 fav.js 时只改这里，build_site.py 构建时自动读取注入缓存破坏参数） ── */
-  var APP_VERSION = "3.3d-18";
+  var APP_VERSION = "3.3d-19";
 
   /* ── Supabase 配置 ── */
   var SUPABASE_URL = "https://bvhzexdluniqdwmsxaxw.supabase.co";
@@ -604,6 +604,18 @@
         cfEl.className = "conf";
         cfEl.textContent = _cf.label;
         card.appendChild(cfEl);
+      }
+      /* 逐句出处：只列「原文里确实找不到」的句子，不列大段包裹 */
+      var _pv = _cf.provenance;
+      if (_pv && _pv.unsourced && _pv.unsourced.length) {
+        for (var _i = 0; _i < _pv.unsourced.length; _i++) {
+          var _u = _pv.unsourced[_i];
+          var pvEl = document.createElement("div");
+          pvEl.className = "unverified";
+          pvEl.textContent = "未找到原文出处：" + _u.sentence +
+            (_u.missing && _u.missing.length ? "（原文未见：" + _u.missing.join("、") + "）" : "");
+          card.appendChild(pvEl);
+        }
       }
     }
     /* Phase 3.3c: 显示完整 AI 分析（非 summary:// 类型） */
