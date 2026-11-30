@@ -4,713 +4,1508 @@
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/aurora-lifeline": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://github.com/lyogavin/airllm": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": [
+    {
+     "field": "industry_use",
+     "sentence": "对需要本地部署AI的智慧交通边缘计算场景有潜在价值，可降低硬件采购成本。",
+     "missing": [
+      "边缘计算"
+     ],
+     "fragment": "AirLLM 2.8T LLM inference with single 4GB GPU (Jupyter Notebook · ★43677 · 标签:ch"
+    }
+   ]
+  }
  },
  "https://huggingface.co/openbmb/MiniCPM-V-4.7-35B-A3B": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/microsoft/BitNet": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/base44": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://github.com/debpalash/VoiceStudio": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.liquid.ai/blog/lfm2-5-24b-a2b": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/wangzan101/Mika": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/testifly-launch": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/autotrust/JEV-35B": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/kerno": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/llama-windows": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/sideos-ai": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://github.com/JustVugg/colibri": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://deepmind.google/models/gemini/": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/Qwen/Qwen-Image-2.1-Turbo": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/mksglu/context-mode": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/wheresryan22/anatomy": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "unmapped",
   "note": "厂商未收录于官方来源表",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "8250星标作为新项目增长较快，但创建日期显示为2026年10月，数据明显异常，真实性存疑。",
+  "claim_label": "AI 基于旧知识的判断，未经核验：「8250星标作为新项目增长较快，但创建日期显示为2026年10月，数据明显异常，真实性存疑。」",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/mhtsec/ARTEX": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/Nanbeige/Nanbeige4.3-33B": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/HKUDS/DeepTutor": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.qbitai.com/2026/10/505852.html": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/google/embeddinggemma-2": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/xiryn": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "但日期异常（2026-10），且开源项目成熟度、维护持续性不确定。",
+  "claim_label": "AI 基于旧知识的判断，未经核验：「但日期异常（2026-10），且开源项目成熟度、维护持续性不确定。」",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://www.qbitai.com/2026/10/503107.html": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/XingChen-AGI/TeleOCR": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://yyhh.org/blog/2026/10/ai-is-a-tool/": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/prabanta-dev/janas": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/rociiu/talorys": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/Cloudflare/clef": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.qbitai.com/2026/10/503244.html": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": [
+    {
+     "field": "industry_use",
+     "sentence": "对项目经理外出巡查时快速录入现场问题、语音转文字记日志等有便利性提升，但无法替代BIM+GIS系统等专业工具。",
+     "missing": [
+      "BIM"
+     ],
+     "fragment": "大面积膜片纹理代表推理、计算与记忆系统，两者通过电路纹理和透明层次自然衔接。"
+    }
+   ]
+  }
  },
  "https://github.com/ifixai-ai/iFixAi": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.csoonline.com/article/4234854/ai-agents-arent-going-rogue-frontier-labs-are-skipping-security-basics.html": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.qbitai.com/2026/09/497382.html": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://github.com/KKKKhazix/AIHOT": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/anthropics/claude-plugins-official": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/ruvnet/ruflo": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/navige": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://github.com/makecindy/cindy": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/pbakaus/impeccable": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/agentgrid-io": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/specsight": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://github.com/luongnv89/claude-howto": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/NVIDIA/SkillSpector": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/wesbos/3d-model-anything": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": [
+    {
+     "field": "capability",
+     "sentence": "辅助现场勘测与可视化汇报，缩短BIM建模前期数据采集周期。",
+     "missing": [
+      "BIM"
+     ],
+     "fragment": ""
+    }
+   ]
+  }
  },
  "https://github.com/affaan-m/ECC": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/NVIDIA/OpenShell": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/thedotmack/claude-mem": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/deepseek-ai/dsh-superagent-prototype": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://research.google/blog/the-sleep-framework-a-new-way-for-llms-to-retain-knowledge-in-continual-learning/": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/baidu/Unlimited-OCR-2": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/xevrion/hatchzip": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": [
+    {
+     "field": "industry_use",
+     "sentence": "若施工项目需频繁处理大量监控视频或BIM模型压缩包，可辅助IT运维，但非业务核心需求。",
+     "missing": [
+      "BIM"
+     ],
+     "fragment": "HatchZip is a free, open-source archive extractor for Windows, macOS and Linux t"
+    }
+   ]
+  }
  },
  "https://www.qbitai.com/2026/10/506686.html": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/LiquidAI/LFM3-1.7B": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/spotify/portal-ai-plugins": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://arstechnica.com/gadgets/2026/10/fujifilm-to-boost-tape-production-5x-as-ai-fuels-archiving-demand/": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": [
+    {
+     "field": "industry_use",
+     "sentence": "提示施工与交通行业：工程全过程BIM、视频、传感器数据需长期合规存档，磁带是低成本选项之一。",
+     "missing": [
+      "BIM"
+     ],
+     "fragment": "In an announcement released Thursday, Fujifilm said it will invest roughly 10 bi"
+    }
+   ]
+  }
  },
  "https://www.producthunt.com/products/scalekit": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://www.qbitai.com/2026/11/507533.html": {
   "level": "medium",
   "label": "置信度：中 · 已核验或已修正",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "发布时间标为2026年11月，明显为虚构时间；",
+  "claim_label": "AI 基于旧知识的判断，未经核验：「发布时间标为2026年11月，明显为虚构时间；」",
+  "provenance": {
+   "status": "checked",
+   "unsourced": [
+    {
+     "field": "industry_use",
+     "sentence": "高度相关：可用于智慧高速收费站/隧道监控视频结构化分析，自动提取施工占道、事故、拥堵等成本关联事件。",
+     "missing": [
+      "视频结构化"
+     ],
+     "fragment": "比如“看完3小时的新品发布会，并找出所有产品亮点”，或者“分析一整天的监控视频，并标记出异常事件”。"
+    }
+   ]
+  }
  },
  "https://www.qbitai.com/2026/11/507448.html": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/github/spec-kit": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/moonshotai/Kimi-K3.1-Pro": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/heydamir/unslop": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/NVIDIA/auto-ontology": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/D4Vinci/Scrapling": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/AGGIB/Stroq": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.qbitai.com/2026/10/505032.html": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": [
+    {
+     "field": "capability",
+     "sentence": "指明了AI落地方向：需融合BIM模型、工程规范库、历史成本数据库，而非只做通用问答。",
+     "missing": [
+      "BIM"
+     ],
+     "fragment": "AI已经在企业里被广泛用起来了，但很多公司的生产力并没有因此明显上升。"
+    }
+   ]
+  }
  },
  "https://github.com/synchopate/llama-modchip": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://sergeykuhne.com/blog/fighting-ai-brain-fry": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.qbitai.com/2026/11/508466.html": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/ruvnet/RuView": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/vercel-labs/agent-browser": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://github.com/thisisme6598/gemini_files/": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://www.qbitai.com/2026/11/508787.html": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/addyosmani/agent-skills": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://evanxmerz.com/post/ai-usage-generates-a-fragile-codebase/": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.qbitai.com/2026/11/508998.html": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/huawei-csl/MACaQ": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": [
+    {
+     "field": "industry_use",
+     "sentence": "与智慧高速/智慧消防边缘计算场景相关：如收费站AI稽查、消防传感器边缘预警，但需匹配硬件并深度适配。",
+     "missing": [
+      "边缘计算"
+     ],
+     "fragment": ""
+    }
+   ]
+  }
  },
  "https://github.com/openvinotoolkit/openvino": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": [
+    {
+     "field": "capability",
+     "sentence": "解决AI模型太大、无法在施工现场终端或路侧设备上运行的问题，提升实时性与离线能力。",
+     "missing": [
+      "路侧"
+     ],
+     "fragment": "OpenVINO™ is an open source toolkit for optimizing and deploying AI inference (C"
+    }
+   ]
+  }
  },
  "https://www.producthunt.com/products/n8n-io": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://github.com/alesha-pro/llm.asm/tree/main/02-baremetal-os": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://edge0.ai/blog/introducing-edge0-145b-frontier-ai-capabilities-on-your-own-computer": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/sybil-solutions/inference-optimisation-skill": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/GoogleChrome/modern-web-guidance-src": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/alibaba/open-code-review": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/spark-ai-7": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://github.com/openai/codex-security": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/dream-num/univer": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/FrigadeHQ/yogurt": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/Tencent/LoopForge": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/ggml-org/ggml": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/skeeto/prospero": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  },
  "https://github.com/HKUDS/CLI-Anything": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://huggingface.co/harness-hub/Qwen3.8-27B-pi-adapted": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://europeanbusinessmagazine.com/ai-agents-better-questions-kpmg/": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/NVIDIA/SkillEvaluator": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/firecrawl/firecrawl": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/obra/superpowers": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://github.com/jingyaogong/minimind": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "checked",
+   "unsourced": []
+  }
  },
  "https://www.producthunt.com/products/graypass": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
-  "source": ""
+  "source": "",
+  "probe_url": "",
+  "unverified_claim": "",
+  "claim_label": "",
+  "provenance": {
+   "status": "no_evidence",
+   "unsourced": []
+  }
  }
 }
