@@ -330,3 +330,5 @@ details[open] summary{color:var(--ink);}
 /* 无依据条目的提示：AI 解读属推测，必须可见 */
 .unverified{font-size:12px;color:var(--muted);border-left:1px solid var(--rule);
   padding-left:var(--sp-2);margin-top:var(--sp-2);}
+.conf{font-size:12px;color:var(--muted);border-left:1px solid var(--rule);
+  padding-left:var(--sp-2);margin-top:var(--sp-2);}
