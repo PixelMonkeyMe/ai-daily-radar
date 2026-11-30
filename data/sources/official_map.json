@@ -1,0 +1,95 @@
+{
+  "_comment": "厂商 → 权威来源。每个 URL 都经 Actions 实测返回 200（2026-11-30）。tier 越小越先查；{slug} 由标题实体拼出。",
+  "version": 1,
+  "vendors": {
+    "google": {
+      "name": "Google / DeepMind",
+      "aliases": ["google", "谷歌", "gemini", "deepmind", "alphabet", "gemma", "veo", "imagen"],
+      "sources": [
+        {"url": "https://deepmind.google/models/model-cards/{slug}/", "tier": 1},
+        {"url": "https://blog.google/products/gemini/", "tier": 2},
+        {"url": "https://deepmind.google/models/", "tier": 3},
+        {"url": "https://blog.google/technology/ai/", "tier": 4}
+      ]
+    },
+    "openai": {
+      "name": "OpenAI",
+      "aliases": ["openai", "gpt", "chatgpt", "sora", "dall-e", "o1", "o3", "o4"],
+      "sources": [
+        {"url": "https://openai.com/news/", "tier": 1},
+        {"url": "https://openai.com/index/", "tier": 2}
+      ]
+    },
+    "anthropic": {
+      "name": "Anthropic",
+      "aliases": ["anthropic", "claude", "opus", "sonnet", "haiku"],
+      "sources": [
+        {"url": "https://www.anthropic.com/news", "tier": 1},
+        {"url": "https://docs.anthropic.com/en/docs/about-claude/models/overview", "tier": 2}
+      ]
+    },
+    "meta": {
+      "name": "Meta",
+      "aliases": ["meta", "llama", "facebook", "instagram"],
+      "sources": [
+        {"url": "https://ai.meta.com/blog/", "tier": 1}
+      ]
+    },
+    "microsoft": {
+      "name": "Microsoft",
+      "aliases": ["microsoft", "微软", "copilot", "azure", "phi-"],
+      "sources": [
+        {"url": "https://blogs.microsoft.com/ai/", "tier": 1},
+        {"url": "https://azure.microsoft.com/en-us/blog/", "tier": 2}
+      ]
+    },
+    "alibaba": {
+      "name": "Alibaba / Qwen",
+      "aliases": ["qwen", "通义", "千问", "alibaba", "阿里", "alibabacloud"],
+      "sources": [
+        {"url": "https://qwen.ai/blog", "tier": 1},
+        {"url": "https://github.com/QwenLM", "tier": 2},
+        {"url": "https://www.alibabacloud.com/blog", "tier": 3}
+      ]
+    },
+    "deepseek": {
+      "name": "DeepSeek",
+      "aliases": ["deepseek", "深度求索"],
+      "sources": [
+        {"url": "https://www.deepseek.com/", "tier": 1},
+        {"url": "https://github.com/deepseek-ai", "tier": 2}
+      ]
+    },
+    "moonshot": {
+      "name": "Moonshot AI / Kimi",
+      "aliases": ["moonshot", "kimi", "月之暗面"],
+      "sources": [
+        {"url": "https://www.moonshot.cn/", "tier": 1},
+        {"url": "https://platform.moonshot.cn/", "tier": 2}
+      ]
+    },
+    "bytedance": {
+      "name": "字节跳动 / 火山引擎",
+      "aliases": ["bytedance", "字节", "豆包", "doubao", "volcengine", "火山引擎", "seedance", "seedream"],
+      "sources": [
+        {"url": "https://www.volcengine.com/", "tier": 1},
+        {"url": "https://github.com/bytedance", "tier": 2}
+      ]
+    },
+    "zhipu": {
+      "name": "智谱 AI",
+      "aliases": ["zhipu", "智谱", "glm", "chatglm"],
+      "sources": [
+        {"url": "https://www.zhipuai.cn/", "tier": 1},
+        {"url": "https://github.com/THUDM", "tier": 2}
+      ]
+    },
+    "sensetime": {
+      "name": "商汤",
+      "aliases": ["sensetime", "商汤", "sensenova", "日日新"],
+      "sources": [
+        {"url": "https://www.sensetime.com/", "tier": 1}
+      ]
+    }
+  }
+}
