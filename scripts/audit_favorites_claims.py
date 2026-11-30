@@ -80,24 +80,35 @@ def main():
     out, wrong, timed, unresolved, lows = {}, [], [], [], []
     tiers = {"high": 0, "medium": 0, "low": 0}
 
+    from concurrent.futures import ThreadPoolExecutor
+
+    need = [f.get("url") for f in favs
+            if f.get("url") and not f["url"].startswith("summary://")
+            and not (idx.get(f["url"], {}).get("description") or "").strip()]
+    grounded = {}
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for u, g in zip(need, pool.map(lambda u: resolve({"url": u}), need)):
+            grounded[u] = g
+    print("现取依据 %d 条（并发 4）" % len(need), file=sys.stderr)
+
     via_stat = {}
     low_reason = {}
+    skipped_summary = 0
     for f in favs:
         url = f.get("url") or ""
         if not url:
+            continue
+        if url.startswith("summary://"):
+            skipped_summary += 1        # 「今日总结」不是条目，不参与分档
             continue
         item = idx.get(url, {})
         desc = (item.get("description") or "").strip()
         via = "report"
         # 依据：历史报告多半没落盘 description，只能现取（和审计同一套取法）
         if not desc:
-            try:
-                g = resolve({"url": url})
-                via = g["via"]
-                desc = (g.get("summary") or "").strip()
-            except Exception:
-                via = "error"
-                desc = ""
+            g = grounded.get(url) or {}
+            via = g.get("via", "error")
+            desc = (g.get("summary") or "").strip()
             via_stat[via] = via_stat.get(via, 0) + 1
         thin = S.is_thin_evidence(desc)
         body = " ".join(str(f.get(k) or "") for k in FIELDS)
@@ -158,6 +169,8 @@ def main():
         print("| %s | %d |" % (k, v))
     print()
 
+    if skipped_summary:
+        print("（另有 %d 条「今日总结」收藏，不是条目，不参与分档）\n" % skipped_summary)
     print("## 置信度分档（%d 条收藏）\n" % len(out))
     print("| 档位 | 条数 |\n|---|---|")
     for k in ("high", "medium", "low"):
