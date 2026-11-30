@@ -613,6 +613,15 @@ def assertions_in(text):
     return out
 
 
+# 历史条目的标记文案：说清「为什么不可信」，因为它是 AI 拿旧知识下的判断
+UNVERIFIED_LABEL = "AI 基于旧知识的判断，未经核验"
+
+
+def claim_label(sentence):
+    """给用户看的一行：既指出问题性质，也把原句摆出来"""
+    return "%s：「%s」" % (UNVERIFIED_LABEL, (sentence or "").strip())
+
+
 def unsupported_assertions(item):
     """没有任何证据支撑的断言：既无 official 核验，也没有来源归属。
 

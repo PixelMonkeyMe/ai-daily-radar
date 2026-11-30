@@ -2,7 +2,7 @@
    依赖: 无。消费方: 全部页面。API 见底部 window.ADR；可变状态（sb/cache/currentUser 等）为模块私有。 */
 (function () {
   /* ── 版本号（唯一来源：升级 fav.js 时只改这里，build_site.py 构建时自动读取注入缓存破坏参数） ── */
-  var APP_VERSION = "3.3d-17";
+  var APP_VERSION = "3.3d-18";
 
   /* ── Supabase 配置 ── */
   var SUPABASE_URL = "https://bvhzexdluniqdwmsxaxw.supabase.co";
@@ -595,7 +595,8 @@
       if (_cf.unverified_claim) {
         var cwEl = document.createElement("div");
         cwEl.className = "unverified";
-        cwEl.textContent = "此段未经核验：" + _cf.unverified_claim;
+        cwEl.textContent = _cf.claim_label ||
+          ("AI 基于旧知识的判断，未经核验：「" + _cf.unverified_claim + "」");
         card.appendChild(cwEl);
       }
       if (_cf.label) {

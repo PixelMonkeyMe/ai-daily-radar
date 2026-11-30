@@ -24,6 +24,7 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 from summarize import THIN_INDUSTRY_NOTE  # noqa: E402
 from summarize import unsupported_assertions as _unsupported  # noqa: E402
+from summarize import claim_label as _claim_label  # noqa: E402
 
 # 置信度文案：只说「我们查到了什么」，不给判断加戏
 CONF_TEXT = {
@@ -61,7 +62,7 @@ DIGESTS_OUT = os.path.join(DOCS, "digests")
 
 STARS = {1: "1/5", 2: "2/5", 3: "3/5", 4: "4/5", 5: "5/5"}
 
-CSS_VER = "3.3d-17"
+CSS_VER = "3.3d-18"
 CSS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "style.css")
 with open(CSS_PATH, encoding="utf-8") as _f:
     CSS = _f.read()
@@ -351,11 +352,11 @@ def render_card(i, ai, date="", similar_dates=None, top5=False, variant="full"):
                       % ("/".join(conflict.get("evidence") or []),
                          "/".join(conflict.get("generated") or [])))
     elif unsupported:
-        claim_note = "此段未经核验：" + unsupported[0][1]
+        claim_note = _claim_label(unsupported[0][1])
     else:
         stored = i.get("claim_unverified")
         if stored:
-            claim_note = "此段未经核验：" + str(stored[0])
+            claim_note = _claim_label(str(stored[0]))
     conf = CONF_TEXT.get(level, "")
     conf_html = f'<div class="conf">{esc(conf)}</div>' if conf else ""
     if claim_note:

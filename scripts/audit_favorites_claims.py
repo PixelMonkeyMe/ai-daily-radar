@@ -154,7 +154,9 @@ def main():
                     "status": status, "note": note, "source": source,
                     "probe_url": (r.get("source", "") if status == "found"
                                   and origin != "map" else ""),
-                    "unverified_claim": unsupported[0][1] if unsupported else ""}
+                    "unverified_claim": unsupported[0][1] if unsupported else "",
+                    "claim_label": (S.claim_label(unsupported[0][1])
+                                    if unsupported else "")}
 
         if status == "found":
             wrong.append((f, _sentence_hit(body, S.DENIAL_CLAIM), note, source))
