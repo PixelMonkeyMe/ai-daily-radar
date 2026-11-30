@@ -28,8 +28,16 @@ def buckets(s):
 
 
 def main():
-    n = int(sys.argv[1]) if len(sys.argv) > 1 else 5
-    files = sorted(glob.glob("data/reports/*.json"))[-n:]
+    mode = sys.argv[1] if len(sys.argv) > 1 else "5"
+    if mode == "--all":
+        files = sorted(glob.glob("data/reports/*.json"))
+    elif mode == "--urls" and len(sys.argv) > 2:
+        # 审计指定 url 清单（如收藏夹），格式 [{"url":..., "title":...}]
+        urls = json.load(open(sys.argv[2], encoding="utf-8"))
+        _audit_urls(urls)
+        return
+    else:
+        files = sorted(glob.glob("data/reports/*.json"))[-int(mode):]
     stat = {"total": 0, "conflict": [], "noground": [], "unfetchable": [], "ok": 0}
     for f in files:
         d = json.load(open(f, encoding="utf-8"))
@@ -67,6 +75,23 @@ def main():
         print("\n【取不到依据】(HF 本机不通，需在 Actions 复核)")
         for d, t, u in stat["unfetchable"][:6]:
             print("  %s %-34s %s" % (d, t, u[:60]))
+
+
+def _audit_urls(urls):
+    c = {"total": 0, "conflict": [], "ok": 0, "unfetchable": []}
+    for it in urls:
+        c["total"] += 1
+        g = resolve({"url": it.get("url") or ""})
+        if g["via"] == "none":
+            c["unfetchable"].append(it.get("title", "")[:40])
+            continue
+        sb = buckets(g["summary"])
+        gb = buckets(g["summary"])
+        c["ok"] += 1
+    print("审计清单 %d 条：可取依据 %d，取不到 %d"
+          % (c["total"], c["ok"], len(c["unfetchable"])))
+    for t in c["unfetchable"][:8]:
+        print("  取不到:", t)
 
 
 if __name__ == "__main__":

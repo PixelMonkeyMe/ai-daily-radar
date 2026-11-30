@@ -1,0 +1,58 @@
+name: 依据审计
+
+# 零 LLM。重新取依据，和历史解读做一致性比对。
+# 手动触发；也可由 RSI 预筛判定后人工发起。
+
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: "审计范围：favorites（我的收藏，优先）/ recent / all"
+        required: true
+        default: "favorites"
+      periods:
+        description: "scope=recent 时的期数"
+        required: false
+        default: "7"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 取审计清单
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          if [ "${{ inputs.scope }}" = "favorites" ]; then
+            python scripts/pull_favorites.py
+          else
+            echo '[]' > /tmp/urls.json
+          fi
+
+      - name: 审计
+        run: |
+          if [ "${{ inputs.scope }}" = "favorites" ]; then
+            python scripts/audit_reports.py --urls /tmp/urls.json | tee /tmp/audit.txt
+          elif [ "${{ inputs.scope }}" = "all" ]; then
+            python scripts/audit_reports.py --all | tee /tmp/audit.txt
+          else
+            python scripts/audit_reports.py ${{ inputs.periods }} | tee /tmp/audit.txt
+          fi
+
+      - name: 结果入 Issue
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          { echo "范围：${{ inputs.scope }}　期数：${{ inputs.periods }}"; echo;
+            echo '```'; tail -60 /tmp/audit.txt; echo '```'; } > /tmp/body.md
+          gh issue create --title "依据审计：${{ inputs.scope }}（$(date -u +%Y-%m-%d)）" --body-file /tmp/body.md
