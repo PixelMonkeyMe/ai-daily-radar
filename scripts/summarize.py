@@ -66,7 +66,7 @@ THIN_INDUSTRY_NOTE = "依据不足，无法判断对本行业的价值"
 #   DENIAL_CLAIM—— 存在性否定，先核验官方渠道；核验不到也不许下否定结论
 # 而「炒作/营销/夸大」这类判断属于观点，原文不动，只影响置信度。
 TIME_CLAIM = re.compile(
-    r"时间戳.{0,8}异常|日期.{0,8}异常|未来日期|"
+    r"时间戳.{0,8}(?:异常|存疑|不实|可疑|错误)|日期.{0,8}异常|未来日期|"
     r"发布时间.{0,12}(?:未来|异常|存疑|不实|可疑)|"
     r"时间.{0,4}不符|时间线.{0,6}(?:异常|存疑)|"
     r"(?:20\d\d)年.{0,8}(?:异常|存疑|不可能|未来|虚构|作假)|"
@@ -548,13 +548,77 @@ def _strip_denial_sentences(text):
 CLAIM_FIELDS = ("brief", "what", "capability", "assessment", "risk")
 
 
+# ─── 断言必须带归属、必须带证据 ────────────────────────────────
+# 判断「说得对不对」需要领域知识；判断「有没有资格下这个结论」不需要。
+# 只要一句断言拿不出对应证据，它就不许上线——这条规则不依赖任何人的知识。
+SOURCE_ATTRIBUTION = re.compile(
+    r"来源|文章|文中|报道|原文|据.{0,8}(?:称|报道|显示|表示)|"
+    r"官方(?:公告|声明|页面|回应)|标题|作者|记者")
+
+# 依据→领域词（与 audit_reports 的判据同源，用于发现「依据说 A、解读说 B」）
+MODALITY = {
+    "video": ("video", "text-to-video", "视频", "影片"),
+    "image": ("image", "text-to-image", "图像", "图片", "绘图"),
+    "audio": ("audio", "speech", "语音", "音频", "tts", "asr"),
+    "text": ("text-generation", "llm", "language-model", "语言模型", "文本生成"),
+}
+
+
+def modality_buckets(text):
+    low = (text or "").lower()
+    return {k for k, words in MODALITY.items() if any(w in low for w in words)}
+
+
+def assertions_in(text):
+    """拆出「断言型」句子：含否定/时间判断，且没有归属（不是在转述来源）。
+
+    带「来源称/据报道」的句子属于转述，不算模型自己下的结论，放行。
+    """
+    out = []
+    for sent in re.split(r"(?<=[。；;！!？?])", text or ""):
+        s = sent.strip()
+        if not s:
+            continue
+        if SOURCE_ATTRIBUTION.search(s):
+            continue
+        kind = "time" if TIME_CLAIM.search(s) else ("denial" if DENIAL_CLAIM.search(s) else "")
+        if kind:
+            out.append((kind, s))
+    return out
+
+
+def unsupported_assertions(item):
+    """没有任何证据支撑的断言：既无 official 核验，也没有来源归属。
+
+    新报告里这些句子已经被删掉，这里返回空；历史报告拿来打标记。
+    """
+    if item.get("verify_status") == "found":
+        return []
+    text = " ".join(str(item.get(k) or "") for k in CLAIM_FIELDS)
+    return assertions_in(text)
+
+
+def modality_conflict(item):
+    """依据说的类别与解读说的类别完全对不上（Sulphur-3 就是这一类）。
+
+    返回 (依据类别, 解读类别) 或 None。只在两边都有词且互不相交时判定冲突。
+    """
+    ev = modality_buckets(item.get("description"))
+    gen = modality_buckets(" ".join(str(item.get(k) or "")
+                                    for k in ("brief", "what", "capability", "assessment")))
+    if ev and gen and not (ev & gen):
+        return sorted(ev), sorted(gen)
+    return None
+
+
 def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
     """生成后过一遍：删时间类判断、核验存在性否定、给每条标置信度。
 
     置信度：依据充分且无否定断言 = high；核验到证据 = medium；
             薄依据或核验不到 = low。
     """
-    stats = {"time": 0, "denial": 0, "verified": 0, "unverified": 0}
+    stats = {"time": 0, "denial": 0, "verified": 0, "unverified": 0,
+             "conflict": 0, "leftover": 0}
     verified_budget = cap
     guard_deadline = time.time() + 60       # 整批核验总预算，超了就当「未能核实」
     for a in analyzed:
@@ -568,8 +632,9 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
             for k in CLAIM_FIELDS:
                 if a.get(k):
                     a[k] = _strip_time_claims(a[k])
-            had_denial = bool(DENIAL_CLAIM.search(
-                " ".join(str(a.get(k) or "") for k in CLAIM_FIELDS)))
+            # 注意：不再重算 had_denial。同一句里既有时间判断又有「未发布」时，
+            # 时间规则会整句删掉——但那条否定断言仍然必须核验、必须交代，
+            # 否则就成了「悄悄删掉」，用户永远不知道有过这个说法。
 
         if had_denial:
             stats["denial"] += 1
@@ -608,8 +673,20 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
             base = str(a.get("assessment") or "").rstrip("。 ，,；;、. ")
             a["assessment"] = (base + "。" + note) if base else note
 
-        # 只删不补等于「沉默」：描述类字段删空时，用来源原文兜一句
-        for k in ("brief", "what", "capability"):
+        # 依据说 A、解读说 B：Sulphur-3（text-to-video 被写成文本模型）就是这一类
+        conflict = modality_conflict(a)
+        if conflict:
+            stats["conflict"] += 1
+            a["claim_conflict"] = {"evidence": conflict[0], "generated": conflict[1]}
+            note = ("依据指向 %s，本条解读写成了 %s，与来源不一致；已标注、未采信。"
+                    % ("/".join(conflict[0]), "/".join(conflict[1])))
+            base = str(a.get("assessment") or "").rstrip("。 ，,；;、. ")
+            a["assessment"] = (base + "。" + note) if base else note
+
+        # 只删不补等于「沉默」：描述类字段删空时，用来源原文兜一句。
+        # 只补 brief/what——capability 与 industry_use 是薄依据下明确不生成的，
+        # 拿来源标签回填等于把「任务: text-to-video」当成能力。
+        for k in ("brief", "what"):
             if str(a.get(k) or "").strip():
                 continue
             src = str(a.get("description") or "").strip()
@@ -622,8 +699,14 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
         else:
             a["assessment"] = re.sub(r"[；;，,、]\s*$", "。",
                                      str(a["assessment"]).strip())
+        # 最后一道自检：跑完还剩下没有证据的断言，就明确标记，绝不静默上线
+        leftover = unsupported_assertions(a)
+        if leftover:
+            stats["leftover"] += 1
+            a["claim_unverified"] = [s for _, s in leftover[:3]]
+
         verified = a.get("verify_status") == "found"
-        if thin or (had_denial and not verified):
+        if thin or (had_denial and not verified) or leftover or conflict:
             a["confidence"] = "low"
         elif had_time or had_denial:
             a["confidence"] = "medium"
@@ -743,6 +826,15 @@ def main():
         thin_items = [it for it in items if is_thin_evidence(it.get("description"))]
         suf_items = [it for it in items if not is_thin_evidence(it.get("description"))]
 
+        src_by_url = {i.get("url", ""): i for i in items if i.get("url")}
+        src_by_title = {i["title"]: i for i in items}
+
+        def _attach_evidence(an):
+            """把来源描述挂到解读上：后面的冲突检测与薄依据判定都要用"""
+            for a in an or []:
+                src = src_by_url.get(a.get("url", "")) or src_by_title.get(a.get("title"), {})
+                a["description"] = (src.get("description") or "").strip()
+
         def _enforce(an):
             """物理约束：薄依据清空行业价值/能力；否定性断言先核验再处置。
 
@@ -750,6 +842,7 @@ def main():
             """
             if not an:
                 return
+            _attach_evidence(an)
             n = apply_thin_evidence(an, thin_urls, thin_titles)
             if n:
                 print(f"  依据过薄 {n} 条：已清空行业价值/能力，并删除场景举例")

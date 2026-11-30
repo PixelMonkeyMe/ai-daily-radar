@@ -590,11 +590,20 @@
     }
     /* 置信度：细线小字（DESIGN.md 方向 A，不新增颜色） */
     var _cf = favConfidence[f.u];
-    if (_cf && _cf.label) {
-      var cfEl = document.createElement("div");
-      cfEl.className = "conf";
-      cfEl.textContent = _cf.label;
-      card.appendChild(cfEl);
+    if (_cf) {
+      /* 未经核验的断言优先显示：让不可信的一眼看见，而不是靠人发现 */
+      if (_cf.unverified_claim) {
+        var cwEl = document.createElement("div");
+        cwEl.className = "unverified";
+        cwEl.textContent = "此段未经核验：" + _cf.unverified_claim;
+        card.appendChild(cwEl);
+      }
+      if (_cf.label) {
+        var cfEl = document.createElement("div");
+        cfEl.className = "conf";
+        cfEl.textContent = _cf.label;
+        card.appendChild(cfEl);
+      }
     }
     /* Phase 3.3c: 显示完整 AI 分析（非 summary:// 类型） */
     if (f.what || f.industry_use || f.capability || f.assessment || f.risk) {

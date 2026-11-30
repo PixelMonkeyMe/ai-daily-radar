@@ -148,8 +148,10 @@ def main():
             low_reason[reason] = low_reason.get(reason, 0) + 1
             if len(lows) < 10:
                 lows.append((f, via))
+        unsupported = S.unsupported_assertions(f)
         out[url] = {"level": conf, "label": CONF_LABEL[conf],
-                    "status": status, "note": note, "source": source}
+                    "status": status, "note": note, "source": source,
+                    "unverified_claim": unsupported[0][1] if unsupported else ""}
 
         if status == "found":
             wrong.append((f, _sentence_hit(body, S.DENIAL_CLAIM), note, source))

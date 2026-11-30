@@ -23,6 +23,7 @@ _SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
 if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 from summarize import THIN_INDUSTRY_NOTE  # noqa: E402
+from summarize import unsupported_assertions as _unsupported  # noqa: E402
 
 # 置信度文案：只说「我们查到了什么」，不给判断加戏
 CONF_TEXT = {
@@ -337,8 +338,28 @@ def render_card(i, ai, date="", similar_dates=None, top5=False, variant="full"):
             rows.append(f'<dt>{label}</dt><dd>{_txt(val)}</dd>')
     detail = "".join(rows)
     # 置信度：细线 + 小字，不新增颜色（DESIGN.md 方向 A）
-    conf = CONF_TEXT.get(str(i.get("confidence") or ""), "")
+    # 新报告直接用落盘的 confidence；历史报告按规则现算（只标「有问题」的，不滥标）
+    level = str(i.get("confidence") or "")
+    claim_note = ""
+    conflict = i.get("claim_conflict")
+    unsupported = _unsupported(i)
+    if not level:
+        if conflict or unsupported:
+            level = "low"
+    if conflict:
+        claim_note = ("依据指向 %s，本段写成了 %s，与来源不一致"
+                      % ("/".join(conflict.get("evidence") or []),
+                         "/".join(conflict.get("generated") or [])))
+    elif unsupported:
+        claim_note = "此段未经核验：" + unsupported[0][1]
+    else:
+        stored = i.get("claim_unverified")
+        if stored:
+            claim_note = "此段未经核验：" + str(stored[0])
+    conf = CONF_TEXT.get(level, "")
     conf_html = f'<div class="conf">{esc(conf)}</div>' if conf else ""
+    if claim_note:
+        conf_html += f'<div class="unverified">{esc(claim_note)}</div>'
     # 依据层必须让读者看见：过薄 / 无描述两种情况用不同措辞
     if thin:
         unverified = ('<div class="unverified">来源依据过薄（仅类型标签或热度数字）'
