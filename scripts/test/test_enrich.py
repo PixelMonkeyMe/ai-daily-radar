@@ -140,5 +140,146 @@ class TestBoilerplateGuard(unittest.TestCase):
         self.assertIn("asymptotics", paras[0])
 
 
+GOOD_CARD = """---
+license: apache-2.0
+base_model: Qwen/Qwen3-8B
+tags:
+- text-generation
+---
+# Inkling-2-Mini
+
+[![Model](https://img.shields.io/badge/Model-blue)](https://x)
+![badge](https://img.shields.io/badge/x-y)
+
+## Model Description
+
+Inkling-2-Mini is a 3B parameter multimodal model that reads screenshots and
+answers questions about interface layout. It runs on a single consumer GPU.
+
+## License
+Licensed under the Apache License, Version 2.0.
+
+## Citation
+@article{inkling2026, title={Inkling}}
+"""
+
+BADGE_ONLY_CARD = """---
+license: mit
+---
+# Foo
+
+[![Downloads](https://img.shields.io/badge/d-y)](https://x)
+![img](https://y)
+"""
+
+TEMPLATE_ONLY_CARD = """---
+license: llama3
+---
+This model card was generated automatically.
+Licensed under the Llama 3 Community License.
+Please cite this model if you use it.
+"""
+
+
+class TestHuggingFaceCard(unittest.TestCase):
+    """模型卡大量是伪内容：宁可判不出来，也不能把模板语当依据"""
+
+    def test_real_description_kept(self):
+        out = F.hf_card_clean(GOOD_CARD)
+        self.assertIn("multimodal model", out)
+        self.assertIn("consumer GPU", out)
+        self.assertNotIn("license", out.lower())
+        self.assertNotIn("---", out)
+        self.assertNotIn("img.shields.io", out)
+        self.assertNotIn("http", out)
+        self.assertNotIn("@article", out)
+
+    def test_badge_and_license_only_yields_nothing(self):
+        self.assertEqual(F.hf_card_clean(BADGE_ONLY_CARD), "")
+
+    def test_template_only_yields_nothing(self):
+        self.assertEqual(F.hf_card_clean(TEMPLATE_ONLY_CARD), "")
+
+    def test_empty_card_yields_nothing(self):
+        self.assertEqual(F.hf_card_clean("---\nlicense: other\n---\n"), "")
+        self.assertEqual(F.hf_card_clean(""), "")
+
+    def test_cleaned_text_still_judged_thin_if_short(self):
+        # 剥完只剩几十个字符也算薄（is_thin_evidence 是唯一标准）
+        from summarize import is_thin_evidence
+        self.assertTrue(is_thin_evidence(F.hf_card_clean(TEMPLATE_ONLY_CARD)))
+
+
+class TestHuggingFaceFetchDegradation(unittest.TestCase):
+    def test_model_id_parse(self):
+        self.assertEqual(F._hf_model_id("https://huggingface.co/org/model"),
+                         "org/model")
+        self.assertEqual(F._hf_model_id("https://www.qbitai.com/x"), "")
+        self.assertEqual(F._hf_model_id(""), "")
+
+    def test_all_requests_fail_returns_empty(self):
+        import requests
+        orig = requests.get
+
+        def boom(*a, **kw):
+            raise requests.exceptions.Timeout("simulated")
+        requests.get = boom
+        try:
+            self.assertEqual(F.hf_card_text("https://huggingface.co/o/m", timeout=1), "")
+        finally:
+            requests.get = orig
+
+    def test_404_then_no_carddata_returns_empty(self):
+        import requests
+
+        class R:
+            status_code = 404
+            text = ""
+
+            def json(self):
+                return {"cardData": {"license": "mit"}}
+        orig = requests.get
+        requests.get = lambda *a, **kw: R()
+        try:
+            self.assertEqual(F.hf_card_text("https://huggingface.co/o/m", timeout=1), "")
+        finally:
+            requests.get = orig
+
+    def test_404_falls_back_to_carddata_text(self):
+        import requests
+
+        class R:
+            status_code = 404
+            text = ""
+
+            def json(self):
+                return {"cardData": {"license": "mit",
+                                     "description": "A speech model that separates "
+                                                    "voice from background noise in calls."}}
+        orig = requests.get
+        requests.get = lambda *a, **kw: R()
+        try:
+            out = F.hf_card_text("https://huggingface.co/o/m", timeout=1)
+            self.assertIn("speech model", out)
+        finally:
+            requests.get = orig
+
+
+class TestSourceDispatch(unittest.TestCase):
+    def test_hf_goes_to_card_others_to_article(self):
+        orig_a, orig_h = F.article_text, F.hf_card_text
+        F.article_text = lambda u, m=500, t=8: "ARTICLE:" + u
+        F.hf_card_text = lambda u, m=500, t=8: "CARD:" + u
+        try:
+            self.assertTrue(F._source_text(
+                {"source": "HuggingFace 热门模型",
+                 "url": "https://huggingface.co/o/m"}).startswith("CARD:"))
+            self.assertTrue(F._source_text(
+                {"source": "量子位", "url": "https://www.qbitai.com/1.html"}
+            ).startswith("ARTICLE:"))
+        finally:
+            F.article_text, F.hf_card_text = orig_a, orig_h
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

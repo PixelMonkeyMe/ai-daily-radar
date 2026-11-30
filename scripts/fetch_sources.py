@@ -29,6 +29,12 @@ except Exception:  # pragma: no cover
     def article_text(url, max_chars=500, timeout=8):
         return ""
 
+try:
+    from fetch_grounding import _clean as clean_text
+except Exception:  # pragma: no cover
+    def clean_text(s):
+        return re.sub(r"\s+", " ", s or "").strip()
+
 BASE = os.path.join(os.path.dirname(__file__), "..")
 HEADERS = {"User-Agent": "ai-daily-radar/1.0 (personal news bot)"}
 OUT = os.path.join(BASE, "data", "raw.json")
@@ -53,9 +59,91 @@ DESC_TIMEOUT = 8            # 单页抓取超时（秒）
 DESC_BUDGET = 60            # 整批总预算（秒），超了就放弃剩下的
 DESC_WORKERS = 4            # 并发上限
 ENRICH_ENABLED = os.environ.get("ADR_ENRICH", "1") != "0"   # 出问题可 0 一秒关掉
-# 只覆盖实测「有正文且抓得到」的来源（本地实测：量子位 10/10、HN 外链 7/10）。
-# ProductHunt 403、GitHub/HF 走官方 API——都不在此列，别铺开。
-ENRICH_SOURCES = {"量子位", "36 氪", "Hacker News"}
+# 只覆盖实测「有正文且抓得到」的来源。
+# HF 走模型卡 README（见 hf_card_text），其余走文章页正文。
+ENRICH_SOURCES = {"量子位", "36 氪", "Hacker News", "HuggingFace 热门模型"}
+
+# ─── HuggingFace 模型卡 ─────────────────────────────────────
+# 模型卡大量是伪内容：YAML frontmatter、license 声明、badge、模板句、纯链接。
+# 宁可判不出来也不能把模板语当依据——剥完不足 30 字就照旧算薄。
+HF_README = "https://huggingface.co/{id}/raw/main/README.md"
+HF_API = "https://huggingface.co/api/models/{id}"
+_FRONTMATTER = re.compile(r"\A﻿?\s*---\s*\n.*?\n---[ \t]*(\n|\Z)", re.S)
+_MD_IMAGE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_MD_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+_HTML_TAG = re.compile(r"<[^>]+>")
+_MD_HEADING = re.compile(r"^\s{0,3}#{1,6}\s")
+_MD_HR = re.compile(r"^\s{0,3}(?:-{3,}|\*{3,}|_{3,})\s*$")
+_MD_TABLE = re.compile(r"^\s*\|")
+# 模板 / 许可证 / 引用类套话
+_HF_TEMPLATE = re.compile(
+    r"this model card|model card for|this model was (?:trained|fine-?tuned|developed)|"
+    r"the model was (?:trained|fine-?tuned)|we (?:train|trained|introduce|present)|"
+    r"licensed under|license|apache-?2\.0|mit\b|llama2?\b.*license|"
+    r"citation|bibtex|@article|citing this model|please cite|"
+    r"for more (?:information|details)|"
+    r"许可证|版权所有|引用本文", re.I)
+_HF_META_KEYS = {
+    "license", "license_name", "license_link", "base_model", "base_model_relation",
+    "library_name", "tags", "datasets", "language", "pipeline_tag", "model_type",
+    "inference", "widget", "thumbnail", "new_version", "paperswithcode_id",
+    "model-index", "model_index", "arxiv",
+}
+
+
+def _hf_model_id(url):
+    m = re.match(r"https?://huggingface\.co/([^/?#]+/[^/?#]+)", url or "")
+    return m.group(1) if m else ""
+
+
+def hf_card_clean(md, max_chars=DESC_MAX):
+    """把模型卡 markdown 剥成实质文字。剥不干净就返回短文本（下游仍判薄）。"""
+    t = _FRONTMATTER.sub("", md or "")
+    t = _MD_IMAGE.sub(" ", t)          # 先去掉 badge 图片
+    t = _MD_LINK.sub(r"\1", t)         # 链接只留可见文字
+    t = _HTML_TAG.sub(" ", t)
+    lines = []
+    for ln in t.splitlines():
+        s = ln.strip()
+        if not s or _MD_HR.match(s) or _MD_HEADING.match(s) or _MD_TABLE.match(s):
+            continue
+        lines.append(s)
+    body = clean_text(" ".join(lines))
+    # 句子级：模板/许可证/引用套话不要
+    sents = re.split(r"(?<=[。！？!?])\s+|(?<=\.)\s+", body)
+    kept = [s.strip() for s in sents
+            if s.strip() and not _HF_TEMPLATE.search(s)
+            and not re.fullmatch(r"[^\w一-鿿]+", s.strip())]
+    return clean_text(" ".join(kept))[:max_chars]
+
+
+def hf_card_text(url, max_chars=DESC_MAX, timeout=DESC_TIMEOUT):
+    """取 HF 模型卡的实质文字：先 README，再退回 API cardData。取不到返回空串。"""
+    mid = _hf_model_id(url)
+    if not mid:
+        return ""
+    try:
+        r = requests.get(HF_README.format(id=mid), headers=HEADERS, timeout=timeout)
+        if r.status_code == 200:
+            text = hf_card_clean(r.text, max_chars)
+            if text:
+                return text
+    except Exception:
+        pass
+    # README 拿不到（404/超时/门禁模型）：看 cardData 里有没有长文本字段
+    try:
+        d = requests.get(HF_API.format(id=mid), headers=HEADERS, timeout=timeout,
+                         params={"full": "true"}).json()
+        cd = (d or {}).get("cardData") or {}
+        for k, v in cd.items():
+            if k in _HF_META_KEYS or not isinstance(v, str) or len(v) < 30:
+                continue
+            if _HF_TEMPLATE.search(v):
+                continue
+            return clean_text(v)[:max_chars]
+    except Exception:
+        pass
+    return ""
 
 
 def get(url, **kw):
@@ -247,6 +335,13 @@ def fetch_reddit(limit=8):
     return items
 
 
+def _source_text(item, max_chars=DESC_MAX, timeout=DESC_TIMEOUT):
+    """按来源选正文来源：HF 读模型卡，其余读文章页。"""
+    if item.get("source") == "HuggingFace 热门模型":
+        return hf_card_text(item.get("url", ""), max_chars, timeout)
+    return article_text(item.get("url", ""), max_chars, timeout)
+
+
 def enrich_thin_descriptions(items, budget=DESC_BUDGET, workers=DESC_WORKERS):
     """摘要过薄的条目补抓文章正文当 description，返回补到几条。
 
@@ -274,7 +369,7 @@ def enrich_thin_descriptions(items, budget=DESC_BUDGET, workers=DESC_WORKERS):
     filled = 0
     pool = ThreadPoolExecutor(max_workers=workers)
     try:
-        futures = {pool.submit(article_text, it["url"], DESC_MAX, DESC_TIMEOUT): it
+        futures = {pool.submit(_source_text, it, DESC_MAX, DESC_TIMEOUT): it
                    for it in targets}
         try:
             for fut in as_completed(futures, timeout=max(0.1, deadline - started)):

@@ -1,0 +1,92 @@
+name: 临时·HF 模型卡实测
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+
+      - name: 基线抓取（补抓关闭）
+        env: { ADR_ENRICH: "0" }
+        run: |
+          time python scripts/fetch_sources.py
+          cp data/raw.json /tmp/base.json
+
+      - name: 补抓前后对比（同一批）
+        run: |
+          python - <<'EOF'
+          import json, sys, time
+          sys.path.insert(0, "scripts")
+          from summarize import is_thin_evidence
+          import fetch_sources as F
+
+          items = json.load(open("/tmp/base.json", encoding="utf-8"))["items"]
+          thin = lambda d: [i for i in d if is_thin_evidence(i.get("description"))]
+          base_thin = thin(items)
+          print("基线：%d 条，判薄 %d 条 = %.0f%%" % (len(items), len(base_thin), 100*len(base_thin)/len(items)))
+
+          hf = [i for i in items if i.get("source") == "HuggingFace 热门模型"]
+          print("\nHF %d 条的模型卡实拓：" % len(hf))
+          for it in hf:
+              t0 = time.time()
+              txt = F.hf_card_text(it["url"], timeout=8)
+              print("  %-46s %4.1fs %3d字" % (it["title"][:46], time.time()-t0, len(txt)))
+              print("      %s" % (txt[:150] if txt else "(无实质内容 → 仍判薄)"))
+
+          t0 = time.monotonic()
+          n = F.enrich_thin_descriptions(items)
+          dur = time.monotonic() - t0
+          after = thin(items)
+          print("\n补抓：成功 %d 条，%.1fs" % (n, dur))
+          print("补抓后：判薄 %d 条 = %.0f%%" % (len(after), 100*len(after)/len(items)))
+          for i in after:
+              print("  仍薄：%-16s %s" % (i.get("source"), (i.get("title") or "")[:46]))
+
+          from collections import Counter
+          c = Counter((i.get("source"), is_thin_evidence(i.get("description"))) for i in items)
+          print("\n按来源（薄/总）：")
+          for s in sorted({k[0] for k in c}):
+              print("  %-20s %d/%d" % (s, c[(s, True)], c[(s, True)] + c[(s, False)]))
+          EOF
+
+      - name: 反例（只有 badge/license 的卡）
+        run: |
+          python - <<'EOF'
+          import sys
+          sys.path.insert(0, "scripts")
+          from summarize import is_thin_evidence
+          import fetch_sources as F
+          cases = [
+              "https://huggingface.co/unsloth/Llama-3.2-1B-Instruct-GGUF",
+              "https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF",
+              "https://huggingface.co/SulphurAI/Sulphur-3",
+              "https://huggingface.co/inworld/voice-isolator",
+          ]
+          for u in cases:
+              t = F.hf_card_text(u, timeout=8)
+              print("%-58s %3d字 判薄=%s" % (u.split("/")[-1][:56], len(t), is_thin_evidence(t)))
+              print("    %s" % (t[:160] if t else "(无实质内容)"))
+          EOF
+
+      - name: 降级验证（README/API 全部超时）
+        run: |
+          rm -f data/raw.json
+          python - <<'EOF'
+          import json, sys, requests
+          sys.path.insert(0, "scripts")
+          import fetch_sources as F
+
+          def boom(*a, **kw):
+              raise requests.exceptions.Timeout("simulated timeout")
+          requests.get = boom
+          F.enrich_thin_descriptions = F.enrich_thin_descriptions  # 保持原函数
+          F.main()
+          raw = json.load(open("data/raw.json", encoding="utf-8"))
+          hf = [i for i in raw["items"] if i.get("source") == "HuggingFace 热门模型"]
+          print("降级 OK：仍产出 %d 条（HF %d 条），结构完整" % (len(raw["items"]), len(hf)))
+          print("HF 描述仍是原样：", [i["description"][:24] for i in hf][:4])
+          EOF
