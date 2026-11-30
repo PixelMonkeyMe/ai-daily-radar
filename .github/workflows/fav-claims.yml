@@ -39,7 +39,12 @@ jobs:
           git config user.email "bot@users.noreply.github.com"
           git add docs/fav_confidence.json
           git commit -m "chore(fav): 更新收藏置信度分档" || echo "无变化"
-          git push || echo "推送失败（后续重试）"
+          # 仓库同时有别的会话在推，先 rebase 再推，失败重试一次
+          for i in 1 2; do
+            git pull --rebase --quiet origin main || true
+            if git push --quiet; then echo "已推送"; break; fi
+            echo "推送失败，重试 $i"; sleep 3
+          done
 
       - name: 开 Issue 给用户看
         if: always()
