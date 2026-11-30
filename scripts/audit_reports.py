@@ -87,7 +87,7 @@ def _audit_urls(urls):
                 gen[it["url"]] = (it.get("what") or "") + " " + (it.get("brief") or "")
 
     c = {"total": 0, "conflict": [], "agree": 0, "noground": 0,
-         "unfetchable": [], "not_in_report": 0, "with_note": 0}
+         "unfetchable": [], "not_in_report": 0, "with_note": 0, "omit": []}
     for it in urls:
         c["total"] += 1
         if it.get("has_note"):
@@ -101,22 +101,34 @@ def _audit_urls(urls):
             c["unfetchable"].append(it.get("title", "")[:40])
             continue
         sb, gb = buckets(g["summary"]), buckets(gen[u])
+        row = (it.get("title", "")[:38], ",".join(sorted(sb)),
+               ",".join(sorted(gb)), g["summary"][:70], bool(it.get("has_note")))
         if not sb:
             c["noground"] += 1
-        elif gb and not (sb & gb):
-            c["conflict"].append((it.get("title", "")[:38], ",".join(sorted(sb)),
-                                  ",".join(sorted(gb)), g["summary"][:70], bool(it.get("has_note"))))
+        elif not gb:
+            c["agree"] += 1
+        elif not (sb & gb) or (gb - sb):
+            c["conflict"].append(row)          # P0 编造：生成了源里没有的领域
+        elif sb - gb:
+            c["omit"].append(row)              # P1 遗漏：生成是源的真子集
         else:
             c["agree"] += 1
 
     print("收藏审计 %d 条（其中带备注 %d）" % (c["total"], c["with_note"]))
     print("  可比对且一致 : %d" % c["agree"])
-    print("  ⚠️ 类别矛盾   : %d" % len(c["conflict"]))
+    print("  P0 编造(源无此领域): %d" % len(c["conflict"]))
+    print("  P1 遗漏(少说了)   : %d" % len(c["omit"]))
     print("  ❔ 依据无领域信息: %d" % c["noground"])
     print("  ❌ 取不到依据  : %d" % len(c["unfetchable"]))
     print("  ➖ 不在任何报告里: %d" % c["not_in_report"])
-    if c["conflict"]:
-        print(chr(10) + "【类别矛盾】★ = 这条你写过备注")
+    for label, rows in (("【P0 编造】", c["conflict"]), ("【P1 遗漏】", c["omit"])):
+        if not rows:
+            continue
+        print(chr(10) + label + "★ = 这条你写过备注")
+        for t, sb2, gb2, src2, note in rows[:15]:
+            print("  %s %-38s 源=%s 生成=%s" % ("★" if note else " ", t, sb2, gb2))
+            print("      依据: " + src2)
+    if False:
         for t, sb, gb, src, note in c["conflict"][:15]:
             print("  %s %-38s 源=%s 生成=%s" % ("★" if note else " ", t, sb, gb))
             print("      依据: " + src)
