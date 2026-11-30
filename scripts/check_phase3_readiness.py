@@ -47,24 +47,31 @@ def analyze_reports(days=10):
             continue
 
         # 1. 字段完整率
-        total = len(items)
+        # 依据过薄的条目按设计不生成 industry_use / capability（物理约束），
+        # 不能算作「字段缺失」，否则这道门槛永远不可能达标。
+        scored = [i for i in items if not i.get("evidence_thin")]
+        total = len(scored) or len(items)
         fields = ["brief", "what", "industry_use", "capability", "assessment", "risk"]
-        missing = {f: sum(1 for i in items if not i.get(f)) for f in fields}
+        missing = {f: sum(1 for i in scored if not i.get(f)) for f in fields}
         complete_rate = 1 - sum(missing.values()) / (total * len(fields))
+        thin_count = len(items) - len(scored)
 
-        # 2. importance 分布
+        # 2. importance 分布（仍按全部条目统计，评分本身对薄依据条目也产出）
+        n_all = len(items)
         imp_vals = [i.get("importance", 0) for i in items]
         imp_dist = {v: imp_vals.count(v) for v in range(1, 6)}
         mid_range = imp_dist.get(2, 0) + imp_dist.get(3, 0) + imp_dist.get(4, 0)
-        mid_rate = mid_range / total if total > 0 else 0
+        mid_rate = mid_range / n_all if n_all else 0
 
         # 3. 平均 importance
-        avg_imp = sum(imp_vals) / total if total > 0 else 0
+        avg_imp = sum(imp_vals) / n_all if n_all else 0
 
         results.append({
             "date": data.get("date", os.path.basename(path)[:10]),
             "pipeline": pipeline,
-            "items": total,
+            "items": n_all,
+            "scored_items": total,
+            "thin_items": thin_count,
             "complete_rate": round(complete_rate, 3),
             "importance_dist": imp_dist,
             "mid_range_rate": round(mid_rate, 3),

@@ -138,6 +138,19 @@ else
   skip "Python 语法校验（非 Python 变更）"
 fi
 
+# ── 3.5 Python 单元测试（依据厚度物理约束） ─
+echo ""
+echo "▸ Python 单元测试"
+if [ "$TEST_MODE" = "full" ] || [ "$TEST_MODE" = "python" ]; then
+  if python "$ROOT/scripts/test/test_thin_evidence.py" > /tmp/adr-thin.log 2>&1; then
+    pass "依据厚度约束单元测试（14 项）"
+  else
+    fail "依据厚度约束单元测试失败（见 /tmp/adr-thin.log）"
+  fi
+else
+  skip "Python 单元测试（非 Python 变更）"
+fi
+
 # ── 4. 构建测试 ─
 echo ""
 echo "▸ 构建测试"

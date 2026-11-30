@@ -18,6 +18,12 @@ if DATA_DIR not in sys.path:
 from story_grouping import group_stories
 from store import insert_items, find_previous_dates, get_top_historical, cleanup_old
 
+# 卡片文案与判定同源，避免两处各写一份（历史上吃过双写漂移的亏）
+_SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if _SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, _SCRIPTS_DIR)
+from summarize import THIN_INDUSTRY_NOTE  # noqa: E402
+
 
 def _read_favjs_version():
     """从 docs/fav-core.js 读取 APP_VERSION 作为唯一版本来源（消除双写）"""
@@ -308,11 +314,24 @@ def render_card(i, ai, date="", similar_dates=None, top5=False, variant="full"):
     fields = [("这是什么？", "what"), ("对我的行业有什么用？", "industry_use"),
               ("这能干什么？", "capability"), ("评估与判断", "assessment"),
               ("风险与应用场景", "risk")]
-    detail = "".join(f'<dt>{label}</dt><dd>{esc(i.get(key))}</dd>'
-                     for label, key in fields if i.get(key))
-    # 来源未提供原文描述时，AI 解读属于推测，必须让读者看见
-    unverified = ('<div class="unverified">来源未提供描述 · 以下为 AI 推测，请核对原链接</div>'
-                  if i.get("grounded") is False else "")
+    thin = i.get("evidence_thin") is True
+    rows = []
+    for label, key in fields:
+        val = i.get(key)
+        # 依据过薄：行业价值不给 AI 猜，写明「没法判断」这一事实
+        if key == "industry_use" and thin:
+            val = THIN_INDUSTRY_NOTE
+        if val:
+            rows.append(f'<dt>{label}</dt><dd>{esc(val)}</dd>')
+    detail = "".join(rows)
+    # 依据层必须让读者看见：过薄 / 无描述两种情况用不同措辞
+    if thin:
+        unverified = ('<div class="unverified">来源依据过薄（仅类型标签或热度数字）'
+                      ' · 已停止编造场景与行业价值，请核对原链接</div>')
+    elif i.get("grounded") is False:
+        unverified = '<div class="unverified">来源未提供描述 · 以下为 AI 推测，请核对原链接</div>'
+    else:
+        unverified = ""
     return (f"<div class='card'>{head}"
             f'<p class="brief">{esc(brief)}</p>'
             f"{unverified}"

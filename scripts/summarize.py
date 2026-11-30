@@ -1,6 +1,7 @@
 """调用 Qwen 生成摘要 + Kimi 评分，把 raw.json 变成 report.json"""
 import json
 import os
+import re
 import sys
 import time
 
@@ -23,6 +24,36 @@ QWEN_API_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completio
 
 # Token 计数
 _token_log = {"kimi_prompt": 0, "kimi_completion": 0, "qwen_prompt": 0, "qwen_completion": 0}
+
+# ─── 依据厚薄：物理约束，不靠 prompt 劝说 ────────────────────────
+# 来源只给「零领域信息」的描述时（空 / 只剩 pipeline 标签 / 只剩热度数字），
+# 模型手里没有任何事实，却仍被要求回答「对行业有什么用」——Sulphur-3 被写成
+# 「简化版 ChatGPT」就是这一步失控。prompt 里加一句「别编」是道德劝说，模型可以
+# 不听；这里改成：判定 → 换一套不请求该字段的 prompt → 返回后再强制清空。
+EVIDENCE_MIN_CHARS = 30
+
+
+def is_thin_evidence(desc):
+    """一行判定：描述薄到不足以支撑「对本行业有什么用」时返回 True。
+
+    四条命中任一即薄：
+      1. 空描述
+      2. 只剩一行 pipeline 标签（HF），如「任务: text-to-video」
+      3. 只剩热度数字（HN / Reddit），如「59 points | 22 评论」
+      4. 去掉上述之外，正文不足 EVIDENCE_MIN_CHARS 字
+    """
+    t = re.sub(r"\s+", " ", desc or "").strip()
+    if not t:
+        return True
+    if re.match(r"^任务: ?\S+$", t):                 # HF：只剩类型标签
+        return True
+    if re.match(r"^\d+ (points|upvotes)\b", t):      # HN / Reddit：只剩热度
+        return True
+    return len(t) < EVIDENCE_MIN_CHARS
+
+
+# 薄依据不给「对行业有什么用」时，卡片上显示的替代文案
+THIN_INDUSTRY_NOTE = "依据不足，无法判断对本行业的价值"
 
 # Qwen 摘要生成提示词（不含 importance，由 Kimi 单独评分）
 QWEN_SUMMARY_PROMPT = """你是一位资深的 AI 与开源技术分析师，服务对象是一位【完全不懂编程】的用户。
@@ -150,6 +181,123 @@ def call_qwen_summary(items, retries=2):
     return _post_json(QWEN_API_URL, QWEN_API_KEY, payload, label="qwen")
 
 
+# 薄依据专用提示词：不请求 industry_use / capability，且明确限制在「来源写了的事实」内。
+# 注意：这段 prompt 只是第一道，真正兜底的是 apply_thin_evidence() 的事后强制清空。
+THIN_SUMMARY_PROMPT = """你是一位资深的 AI 技术编辑，服务对象是关注 AI 落地的业务/管理人员。
+
+【任务】
+对输入的每一条资讯，输出严格 JSON（数组，每个元素对应一条），字段如下：
+{
+  "title": "原标题（保持原样）",
+  "url": "原链接（保持原样）",
+  "source": "来源（保持原样）",
+  "brief": "一句话说明这是什么，不超过 40 字",
+  "what": "只写下文给出的事实：它是什么、属于哪一类。不补充来源里没有的能力",
+  "assessment": "基于标题和类型做谨慎判断，1-2 句；信息不足就直接说信息不足",
+  "risk": "可能的局限或不确定之处，1-2 句"
+}
+
+【硬约束】
+- 这些条目的来源只提供了一行类型标签或热度数字，事实极少
+- 只能使用输入里出现的信息，标题之外的推测一律不写
+- 禁止编造使用场景：不写「比如上传一张照片」「适合用在某工地上」这类具体例子
+- 不输出「对某个行业有什么用」——这个字段由系统统一标注，缺失是正确结果
+- 只输出 JSON 数组本身，不要用 markdown 代码块包裹，不要任何其他文字"""
+
+
+def call_qwen_summary_thin(items, retries=2):
+    """薄依据条目单独调用：请求的字段里没有 industry_use / capability"""
+    payload = {
+        "model": QWEN_MODEL,
+        "messages": [
+            {"role": "system", "content": THIN_SUMMARY_PROMPT},
+            {"role": "user", "content": "请解读以下资讯：\n" + json.dumps(items, ensure_ascii=False)},
+        ],
+    }
+    return _post_json(QWEN_API_URL, QWEN_API_KEY, payload, label="qwen")
+
+
+# 场景编造标记：出现这些词，说明模型在补「具体怎么用」，薄依据下不允许保留
+SCENARIO_PATTERN = re.compile(
+    r"例如|比如|譬如|举例|上传|施工现场|工地|工程现场|图纸|照片|截图|"
+    r"演示|典型用法|可以这样用|想象一下")
+_SENT_SPLIT = re.compile(r"(?<=[。！？；!?;\n])")
+
+
+def _strip_scenarios(text, fallback):
+    """逐句删掉含场景标记的句子；删空了就给一句如实兜底。"""
+    if not text:
+        return ""
+    kept = [s for s in _SENT_SPLIT.split(text)
+            if s.strip() and not SCENARIO_PATTERN.search(s)]
+    out = "".join(kept).strip()
+    return out if out else (fallback or "")
+
+
+def thin_index(items):
+    """把「薄依据」的来源描述归到 url / title 索引上，供事后约束使用。"""
+    by_url, by_title = {}, {}
+    for it in items:
+        desc = it.get("description") or ""
+        if not is_thin_evidence(desc):
+            continue
+        if it.get("url"):
+            by_url[it["url"]] = desc
+        by_title[it.get("title", "")] = desc
+    return by_url, by_title
+
+
+def apply_thin_evidence(analyzed, thin_urls, thin_titles):
+    """物理约束：薄依据条目不谈行业价值、不写能力，并删掉编造的场景句。
+
+    对「依据充分」的条目不碰任何字段（原样返回），保证它们完全不变。
+    返回被约束的条数，便于日志核对。
+    """
+    hit = 0
+    for a in analyzed:
+        url = a.get("url") or ""
+        title = a.get("title") or ""
+        if url in thin_urls:
+            desc = thin_urls[url]
+        elif title in thin_titles:
+            desc = thin_titles[title]
+        else:
+            continue
+        hit += 1
+        desc = (desc or "").strip()
+        fallback = ("来源只提供了「%s」，无法确认具体能力。" % desc) if desc \
+            else "来源未提供描述，无法确认具体能力。"
+        a["industry_use"] = ""          # 不生成，改由卡片统一标注
+        a["capability"] = ""            # 「解决什么具体问题」就是场景发生器，直接不给
+        a["what"] = _strip_scenarios(a.get("what"), fallback)
+        for key in ("brief", "assessment", "risk"):
+            a[key] = _strip_scenarios(a.get(key), "")
+        a["evidence_thin"] = True
+    return hit
+
+
+def _merge_in_input_order(items, results):
+    """按输入清单顺序还原 LLM 结果（分批 + 分组调用会打乱顺序）。"""
+    pool = {}
+    for r in results:
+        for k in (r.get("url") or "", r.get("title") or ""):
+            if k:
+                pool.setdefault(k, []).append(r)
+                break
+    ordered, used = [], set()
+    for it in items:
+        for k in (it.get("url") or "", it.get("title") or ""):
+            lst = pool.get(k)
+            if lst:
+                r = lst.pop(0)
+                if id(r) not in used:
+                    used.add(id(r))
+                    ordered.append(r)
+                break
+    left = [r for lst in pool.values() for r in lst if id(r) not in used]
+    return ordered + left if ordered else results
+
+
 def call_kimi_score(items, retries=2):
     """Kimi 只做 importance 评分"""
     payload = {
@@ -234,21 +382,46 @@ def main():
                  for i in raw["items"]]
 
         analyzed = None
+        # 依据厚薄索引：薄的一次性算出来，两个分支（Qwen / Kimi 兜底）共用
+        thin_urls, thin_titles = thin_index(items)
+        thin_items = [it for it in items if is_thin_evidence(it.get("description"))]
+        suf_items = [it for it in items if not is_thin_evidence(it.get("description"))]
+
+        def _enforce(an):
+            """物理约束：对薄依据条目清空行业价值/能力并删场景句（两条生成路径共用）"""
+            if not an:
+                return
+            n = apply_thin_evidence(an, thin_urls, thin_titles)
+            if n:
+                print(f"  依据过薄 {n} 条：已清空行业价值/能力，并删除场景举例")
 
         if has_qwen:
             # Step 1: Qwen 生成摘要字段（不含 importance）
             print("Step 1: Qwen 生成摘要...")
             chunk = 18
             qwen_results = []
-            for i in range(0, len(items), chunk):
-                part = call_qwen_summary(items[i:i + chunk])
+            # 依据充分：提示词与请求体保持原样，不改一个字
+            for i in range(0, len(suf_items), chunk):
+                part = call_qwen_summary(suf_items[i:i + chunk])
                 if part:
                     qwen_results.extend(part)
                 else:
                     print(f"  第 {i // chunk + 1} 批 Qwen 摘要失败")
+            # 依据过薄：换成不请求 industry_use / capability 的提示词
+            if thin_items:
+                print(f"  依据过薄 {len(thin_items)} 条，走受限提示词")
+                for i in range(0, len(thin_items), chunk):
+                    part = call_qwen_summary_thin(thin_items[i:i + chunk])
+                    if part:
+                        qwen_results.extend(part)
+                    else:
+                        print(f"  薄依据第 {i // chunk + 1} 批 Qwen 摘要失败")
             if qwen_results:
                 print(f"  Qwen 完成 {len(qwen_results)} 条摘要")
-            analyzed = qwen_results if qwen_results else None
+                analyzed = _merge_in_input_order(items, qwen_results)
+                _enforce(analyzed)
+            else:
+                analyzed = None
 
         if has_kimi and analyzed:
             # Step 2: Kimi 评分 importance + maturity
@@ -286,6 +459,7 @@ def main():
                 else:
                     print(f"  第 {i // chunk + 1} 批 Kimi 全量解读失败")
             analyzed = kimi_results if kimi_results else None
+            _enforce(analyzed)
 
         # Token 日志
         total = _token_log["kimi_prompt"] + _token_log["kimi_completion"] + \
@@ -324,7 +498,11 @@ def main():
             # 落盘依据：记录 AI 解读当时拿到的原文描述，便于事后审计「是否无依据生成」
             _desc = (src.get("description") or "").strip()
             a["description"] = _desc
-            a["grounded"] = bool(_desc) and _desc not in ("任务: 通用", "通用")
+            _thin = is_thin_evidence(_desc)
+            # 依据薄 = 没有可用事实，不算「有依据」；卡片据此显示「未作行业判断」
+            a["grounded"] = bool(_desc) and not _thin
+            if _thin:
+                a["evidence_thin"] = True
         report = {"date": date_str, "fetched_at": raw["fetched_at"],
                   "ai_enabled": True, "pipeline": pipeline_ver,
                   "summary": summary, "items": analyzed}
