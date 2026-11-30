@@ -1,39 +1,4 @@
 {
- "summary://2026-10-14": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-10-13": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-10-11": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-10-10": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-10-15": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
  "https://startupfortune.com/banks-are-now-trying-to-offload-the-ai-data-center-debt-they-just-underwrote/": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
@@ -90,13 +55,6 @@
   "note": "",
   "source": ""
  },
- "summary://2026-11-04": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
  "https://github.com/wangzan101/Mika": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
@@ -104,49 +62,7 @@
   "note": "",
   "source": ""
  },
- "summary://2026-10-16": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
  "https://www.producthunt.com/products/testifly-launch": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-10-25": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-10-26": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-10-24": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-10-27": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-10-29": {
   "level": "low",
   "label": "置信度：低 · 未核实",
   "status": "",
@@ -184,13 +100,6 @@
  "https://github.com/JustVugg/colibri": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-10-28": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -245,8 +154,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/10/505852.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -266,8 +175,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/10/503107.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -308,8 +217,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/10/503244.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -426,23 +335,9 @@
   "note": "",
   "source": ""
  },
- "summary://2026-11-10": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
  "https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-11-01": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -464,20 +359,6 @@
  "https://research.google/blog/the-sleep-framework-a-new-way-for-llms-to-retain-knowledge-in-continual-learning/": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-11-06": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-10-31": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -504,8 +385,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/10/506686.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -539,29 +420,15 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/11/507533.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-11-09": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-11-14": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "medium",
+  "label": "置信度：中 · 已核验或已修正",
   "status": "",
   "note": "",
   "source": ""
  },
  "https://www.qbitai.com/2026/11/507448.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -609,8 +476,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/10/505032.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -630,8 +497,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/11/508466.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -650,13 +517,6 @@
   "note": "",
   "source": ""
  },
- "summary://2026-11-16": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
  "https://github.com/thisisme6598/gemini_files/": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
@@ -665,8 +525,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/11/508787.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -686,8 +546,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/11/508998.html": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
@@ -797,13 +657,6 @@
   "note": "",
   "source": ""
  },
- "summary://2026-11-19": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
-  "status": "",
-  "note": "",
-  "source": ""
- },
  "https://github.com/HKUDS/CLI-Anything": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
@@ -842,13 +695,6 @@
  "https://github.com/obra/superpowers": {
   "level": "high",
   "label": "置信度：高 · 依据可核验",
-  "status": "",
-  "note": "",
-  "source": ""
- },
- "summary://2026-11-24": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
