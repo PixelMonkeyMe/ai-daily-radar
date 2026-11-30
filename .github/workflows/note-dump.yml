@@ -1,0 +1,29 @@
+name: 备注导出（一次性）
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: 条目 url
+        required: true
+permissions:
+  issues: write
+jobs:
+  dump:
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+        run: |
+          python - "${{ inputs.url }}" <<'PY'
+          import json, os, sys, urllib.parse, urllib.request
+          u = sys.argv[1]
+          key = os.environ["SUPABASE_SERVICE_KEY"]
+          q = "https://bvhzexdluniqdwmsxaxw.supabase.co/rest/v1/favorites?select=*&url=eq." + urllib.parse.quote(u, safe="")
+          req = urllib.request.Request(q, headers={"apikey": key, "Authorization": "Bearer " + key})
+          rows = json.load(urllib.request.urlopen(req, timeout=30))
+          for r in rows:
+              for k in ("url", "title", "context_note", "context_tags", "category", "created_at"):
+                  print("%-12s %s" % (k, r.get(k)))
+          if not rows:
+              print("未找到")
+          PY
