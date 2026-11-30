@@ -399,6 +399,23 @@ def _entity_phrases(title):
     return out[:6]
 
 
+def _readable_paragraphs(html):
+    """页面里可读的正文段落（<p>）。取不到返回空串。
+
+    用来区分「真读到了正文」和「只是 HTML/标题里撞见这个词」。
+    """
+    try:
+        from bs4 import BeautifulSoup
+        soup = BeautifulSoup(html or "", "html.parser")
+        for bad in soup(("script", "style", "nav", "header", "footer")):
+            bad.decompose()
+        paras = [re.sub(r"\s+", " ", p.get_text(" ")).strip()
+                 for p in soup.find_all("p")]
+        return " ".join(x for x in paras if len(x) >= 20)
+    except Exception:
+        return ""
+
+
 def _page_match(page, phrases, slugs=()):
     """页面上是否出现实体短语（或它的 slug 形式）。返回命中的短语，否则空串。"""
     if not page:
@@ -488,10 +505,13 @@ def verify_item(item, deadline=None, timeout=VERIFY_TIMEOUT):
         checked += 1
         hit = _page_match(body, phrases, slugs)
         if hit:
+            # 强度分级：读到正文 > 只在 HTML/标题里命中 > 仅搜索结果标题
+            in_text = _page_match(_readable_paragraphs(body), phrases, [])
+            strength = "page_text" if in_text else "page_html"
             return {"status": "found", "evidence": hit, "source": url,
-                    "checked": checked}
+                    "checked": checked, "strength": strength}
     return {"status": "none", "evidence": "", "source": "",
-            "checked": checked or len(urls[:5])}
+            "checked": checked or len(urls[:5]), "strength": "none"}
 
 
 def _strip_time_claims(text):
@@ -638,7 +658,8 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
 
         if had_denial:
             stats["denial"] += 1
-            result = {"status": "unchecked", "evidence": "", "source": ""}
+            result = {"status": "disabled" if not VERIFY_ENABLED else "unchecked",
+                      "evidence": "", "source": ""}
             if VERIFY_ENABLED and verified_budget > 0 and time.time() < guard_deadline:
                 verified_budget -= 1
                 try:
@@ -649,11 +670,24 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
             if status == "found":
                 stats["verified"] += 1
                 host = urllib.parse.urlparse(result["source"]).netloc.replace("www.", "")
-                note = ("核验：官方已发布，见 %s（命中「%s」）。"
-                        % (host, result["evidence"]))
+                strength = result.get("strength") or "page_html"
+                a["verify_strength"] = strength
+                if strength == "page_text":
+                    note = ("核验：官方页面正文中读到「%s」，见 %s。"
+                            % (result["evidence"], host))
+                elif strength == "search_title":
+                    note = ("核验：搜索引擎返回官方同名页面「%s」（未读页面正文），见 %s。"
+                            % (result["evidence"], host))
+                else:
+                    note = ("核验：官方页面可访问且页面源中出现「%s」，"
+                            "但正文为动态渲染、未读到正文；见 %s。"
+                            % (result["evidence"], host))
             else:
                 stats["unverified"] += 1
-                if status == "none":
+                if status == "disabled":
+                    note = ("核验：联网核验已关闭，未核实；本条超出模型知识范围，"
+                            "不能据此认定未发布。")
+                elif status == "none":
                     note = ("核验：已查 %s 个官方页面，未找到相关页面（未能核实）；"
                             "本条超出模型知识范围，找不到只能说明没找到，不能据此认定未发布。"
                             % (result.get("checked") or 1))

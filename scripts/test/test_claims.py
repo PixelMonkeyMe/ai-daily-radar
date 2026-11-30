@@ -111,15 +111,17 @@ class TestVerifiedPath(unittest.TestCase):
         S.verify_item = self._orig
 
     def test_verified_denial_becomes_medium(self):
+        """核到证据就改写；但「只在页面源里命中」时不许说成「已发布」"""
         S.verify_item = lambda i, deadline=None: {
-            "status": "found", "evidence": "gemini 4 neon",
+            "status": "found", "evidence": "gemini 4 neon", "strength": "page_html",
             "source": "https://deepmind.google/models/model-cards/gemini-4-neon/"}
         it = item(assessment="Gemini官方未发布‘Neon’版本。")
         S.apply_claim_guards([it])
         self.assertEqual(it["confidence"], "medium")
-        self.assertIn("官方已发布", it["assessment"])
         self.assertIn("deepmind.google", it["assessment"])
+        self.assertIn("未读到正文", it["assessment"])
         self.assertNotIn("官方未发布", it["assessment"])
+        self.assertNotIn("官方已发布", it["assessment"])
 
     def test_verifier_crash_degrades_safely(self):
         def boom(i, deadline=None):
@@ -140,6 +142,66 @@ class TestVerifiedPath(unittest.TestCase):
         self.assertIn("不能据此认定未发布", text)
         self.assertNotIn("官方未发布", text)
         self.assertEqual(it["confidence"], "low")
+
+
+class TestEvidenceStrength(unittest.TestCase):
+    """证据强度必须分级：读到正文 / 只在 HTML 里命中 / 没找到"""
+
+    PAGE_HTML_ONLY = ("<html><head><title>Gemini 4 Neon - Model Card</title></head>"
+                      "<body><div>Gemini 4 Neon</div>"
+                      "<script>window.x='Gemini 4 Neon'</script></body></html>")
+    PAGE_WITH_TEXT = ("<html><head><title>Doc</title></head><body>"
+                      "<p>Gemini 4 Neon is a video generation model released by "
+                      "Google DeepMind and available for early access.</p>"
+                      "</body></html>")
+
+    def _run(self, html):
+        orig = S._fetch_raw
+        S._fetch_raw = lambda url, timeout=8: (200, html)
+        try:
+            return S.verify_item({"title": "Gemini 4 Neon"}, deadline=None)
+        finally:
+            S._fetch_raw = orig
+
+    def test_html_only_is_weaker(self):
+        r = self._run(self.PAGE_HTML_ONLY)
+        self.assertEqual(r["status"], "found")
+        self.assertEqual(r["strength"], "page_html")
+
+    def test_readable_text_is_stronger(self):
+        r = self._run(self.PAGE_WITH_TEXT)
+        self.assertEqual(r["status"], "found")
+        self.assertEqual(r["strength"], "page_text")
+
+    def test_wording_differs_by_strength(self):
+        orig = S.verify_item
+        for strength, expect, forbid in (
+                ("page_html", "未读到正文", "正文中读到"),
+                ("page_text", "正文中读到", "未读到正文")):
+            S.verify_item = lambda i, deadline=None, st=strength: {
+                "status": "found", "evidence": "gemini 4 neon", "strength": st,
+                "source": "https://deepmind.google/models/model-cards/gemini-4-neon/"}
+            try:
+                it = item(assessment="Gemini官方未发布‘Neon’版本。")
+                S.apply_claim_guards([it])
+                self.assertIn(expect, it["assessment"])
+                self.assertNotIn(forbid, it["assessment"])
+            finally:
+                S.verify_item = orig
+
+    def test_verify_disabled_never_says_verified(self):
+        orig_verify, orig_flag = S.verify_item, S.VERIFY_ENABLED
+        S.VERIFY_ENABLED = False
+        S.verify_item = lambda i, deadline=None: {"status": "found",
+                                                  "evidence": "x", "source": "https://a.b"}
+        try:
+            it = item(assessment="Gemini官方未发布‘Neon’版本。")
+            S.apply_claim_guards([it])
+            self.assertNotIn("已核验", it["assessment"])
+            self.assertIn("联网核验已关闭", it["assessment"])
+            self.assertEqual(it["confidence"], "low")
+        finally:
+            S.verify_item, S.VERIFY_ENABLED = orig_verify, orig_flag
 
 
 class TestOfficialMap(unittest.TestCase):

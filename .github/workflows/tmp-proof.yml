@@ -1,0 +1,59 @@
+name: 临时·核验举证
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  proof:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install beautifulsoup4 requests
+      - name: 举证
+        run: |
+          python - <<'EOF'
+          import sys, re, json
+          sys.path.insert(0, "scripts")
+          import summarize as S
+          import fetch_grounding as G
+
+          url = "https://deepmind.google/models/model-cards/gemini-4-neon/"
+          print("== 1. 这个 URL 从哪来 ==")
+          print("slug 候选:", S._slug_candidates("谷歌Tibo亲授Gemini 4 Neon内部打开方式"))
+          print("映射表模板:", [s["url"] for s in S._official_map()["google"]["sources"]])
+          print("→ 结论：路径是模板 {slug} 拼的，不是搜索结果返回的 link")
+
+          print("\n== 2. 拼出来之后有没有真去抓 ==")
+          st, body = S._fetch_raw(url, timeout=12)
+          print("HTTP:", st, "字节:", len(body))
+          txt = S._readable_paragraphs(body)
+          print("<p> 正文段落字数:", len(txt))
+          print("正文里含 'gemini 4 neon':", bool(S._page_match(txt, ["gemini 4 neon"])))
+          print("原始 HTML 里含 'gemini 4 neon':", bool(S._page_match(body, ["gemini 4 neon"])))
+
+          print("\n== 3. 页面上的原文片段 ==")
+          i = body.lower().find("gemini 4 neon")
+          frag = re.sub(r"<[^>]+>", " ", body[max(0, i-160):i+160])
+          print(re.sub(r"\s+", " ", frag)[:300])
+
+          print("\n== 4. 流水线实际给出的判定 ==")
+          r = S.verify_item({"title": "谷歌Tibo亲授Gemini 4 Neon内部打开方式"})
+          print(json.dumps(r, ensure_ascii=False))
+
+          print("\n== 5. 写进卡片的那句话 ==")
+          it = {"title": "谷歌Tibo亲授Gemini 4 Neon内部打开方式",
+                "description": "量子位报道谷歌内部演示 Gemini 4 Neon 的交互方式，附截图。",
+                "assessment": "Gemini官方未发布‘Neon’版本，时间戳（2026年）异常，可信度低。"}
+          S.apply_claim_guards([it])
+          print(it["assessment"])
+          print("verify_strength =", it.get("verify_strength"), "| confidence =", it.get("confidence"))
+
+          print("\n== 6. 关掉联网核验时说什么 ==")
+          S.VERIFY_ENABLED = False
+          it2 = {"title": "谷歌Tibo亲授Gemini 4 Neon内部打开方式",
+                 "description": "量子位报道。",
+                 "assessment": "Gemini官方未发布‘Neon’版本。"}
+          S.apply_claim_guards([it2])
+          print(it2["assessment"])
+          print("含「已核验」:", "已核验" in it2["assessment"], "| confidence =", it2.get("confidence"))
+          EOF
