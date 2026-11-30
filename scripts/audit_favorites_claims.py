@@ -21,10 +21,12 @@ BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SUPABASE = "https://bvhzexdluniqdwmsxaxw.supabase.co/rest/v1/favorites"
 OUT_JSON = os.path.join(BASE, "docs", "fav_confidence.json")
 
+# 收藏页的置信度是「现在能不能查到依据」，不是「当时核实过」——
+# 文案必须带上「现」，否则会让人误以为这条被核验过。
 CONF_LABEL = {
-    "high": "置信度：高 · 依据可核验",
-    "medium": "置信度：中 · 已核验或已修正",
-    "low": "置信度：低 · 未核实",
+    "high": "依据可查：高 · 现能查到来源",
+    "medium": "依据可查：中 · 现只查到部分",
+    "low": "依据可查：低 · 现查不到来源",
 }
 FIELDS = ("brief", "what", "industry_use", "capability", "assessment", "risk")
 
