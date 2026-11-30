@@ -142,10 +142,16 @@ fi
 echo ""
 echo "▸ Python 单元测试"
 if [ "$TEST_MODE" = "full" ] || [ "$TEST_MODE" = "python" ]; then
-  if python "$ROOT/scripts/test/test_thin_evidence.py" > /tmp/adr-thin.log 2>&1; then
-    pass "依据厚度约束单元测试（14 项）"
-  else
-    fail "依据厚度约束单元测试失败（见 /tmp/adr-thin.log）"
+  PY_CASE_FAIL=0
+  for tf in "$ROOT"/scripts/test/test_*.py; do
+    tn=$(basename "$tf")
+    if ! python "$tf" > "/tmp/adr-${tn}.log" 2>&1; then
+      fail "Python 单元测试失败：$tn（见 /tmp/adr-${tn}.log）"
+      PY_CASE_FAIL=1
+    fi
+  done
+  if [ "$PY_CASE_FAIL" -eq 0 ]; then
+    pass "Python 单元测试（依据厚度 14 项 + 正文补抓 8 项）"
   fi
 else
   skip "Python 单元测试（非 Python 变更）"

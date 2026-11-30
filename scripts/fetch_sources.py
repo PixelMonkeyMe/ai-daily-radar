@@ -6,10 +6,28 @@
 import json
 import os
 import re
+import sys
+import time
 from datetime import datetime, timezone, timedelta
 from email.utils import parsedate_to_datetime
 
 import requests
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+
+# 判定「依据薄」的规则与 summarize 同一份，避免各写一套漂移。
+# 万一导入失败就退化为「不补正文」——补抓是增强，绝不能拖垮当天的日报。
+try:
+    from summarize import is_thin_evidence
+except Exception:  # pragma: no cover
+    def is_thin_evidence(desc):
+        return False
+
+try:
+    from fetch_grounding import article_text
+except Exception:  # pragma: no cover
+    def article_text(url, max_chars=500, timeout=8):
+        return ""
 
 BASE = os.path.join(os.path.dirname(__file__), "..")
 HEADERS = {"User-Agent": "ai-daily-radar/1.0 (personal news bot)"}
@@ -25,6 +43,19 @@ CN_KEYWORDS = re.compile(r"AI|大模型|智能|GPT|模型|机器人|算法|自�
 HN_MIN_POINTS = 50          # HN 低于 50 points 的不抓
 REDDIT_MIN_UPVOTES = 50     # Reddit 低于 50 upvotes 的不抓
 RSS_MAX_HOURS = 48          # RSS 只保留 48h 内的条目
+
+# ─── RSS 正文补抓 ────────────────────────────────────────────
+# 国内媒体的 RSS 摘要常常只有几个字（「沙利文报告」这种），下游会判成「依据薄」而
+# 不给行业价值。正文其实抓得到，所以摘要薄时补一次正文当 description。
+# 硬约束：失败/超时一律保留原摘要，绝不抛错，绝不影响当天日报。
+DESC_MAX = 500              # 补抓后写回 description 的字数上限（不把全文塞进 prompt）
+DESC_TIMEOUT = 8            # 单页抓取超时（秒）
+DESC_BUDGET = 60            # 整批总预算（秒），超了就放弃剩下的
+DESC_WORKERS = 4            # 并发上限
+ENRICH_ENABLED = os.environ.get("ADR_ENRICH", "1") != "0"   # 出问题可 0 一秒关掉
+# 只覆盖实测「有正文且抓得到」的来源（本地实测：量子位 10/10、HN 外链 7/10）。
+# ProductHunt 403、GitHub/HF 走官方 API——都不在此列，别铺开。
+ENRICH_SOURCES = {"量子位", "36 氪", "Hacker News"}
 
 
 def get(url, **kw):
@@ -216,6 +247,60 @@ def fetch_reddit(limit=8):
     return items
 
 
+def enrich_thin_descriptions(items, budget=DESC_BUDGET, workers=DESC_WORKERS):
+    """摘要过薄的条目补抓文章正文当 description，返回补到几条。
+
+    约定：任何失败（403 / 超时 / 解析不出）都保留原摘要并继续；
+    整批超过 budget 秒就放弃剩下的。这里绝不抛异常给主流程。
+    """
+    if not ENRICH_ENABLED:
+        return 0
+    targets = []
+    for it in items:
+        url = it.get("url") or ""
+        if it.get("source") not in ENRICH_SOURCES:
+            continue          # 只覆盖实测能抓到正文的来源，别铺开
+        if not url or "news.ycombinator.com" in url:
+            continue          # HN 无外链时退成讨论页，那里是评论，不是来源正文
+        if is_thin_evidence(it.get("description")):
+            targets.append(it)
+    if not targets:
+        return 0
+
+    from concurrent.futures import ThreadPoolExecutor, as_completed
+
+    started = time.monotonic()
+    deadline = started + budget
+    filled = 0
+    pool = ThreadPoolExecutor(max_workers=workers)
+    try:
+        futures = {pool.submit(article_text, it["url"], DESC_MAX, DESC_TIMEOUT): it
+                   for it in targets}
+        try:
+            for fut in as_completed(futures, timeout=max(0.1, deadline - started)):
+                item = futures[fut]
+                try:
+                    text = (fut.result() or "").strip()
+                except Exception:
+                    continue
+                if text and not is_thin_evidence(text):
+                    item["description"] = text[:DESC_MAX]
+                    filled += 1
+        except Exception:
+            print("    正文补抓超出预算 %.1fs，剩余保留原摘要" % budget)
+    except Exception as e:
+        print("    正文补抓异常，全部保留原摘要:", e)
+    finally:
+        try:
+            pool.shutdown(wait=False, cancel_futures=True)
+        except TypeError:          # Python < 3.9
+            pool.shutdown(wait=False)
+    if filled:
+        print("    正文补抓 %d/%d 条（%.1fs）" % (filled, len(targets),
+                                                time.monotonic() - started))
+    return filled
+
+
 def fetch_cn_news(limit=12):
     """国内 AI 媒体 RSS（量子位 / 36 氪，48h 内，AI 关键词过滤）"""
     import feedparser
@@ -270,6 +355,12 @@ def main():
         sources_status[name] = len(items)
         all_items.extend(items)
         print(f"  {name}: {len(items)} 条")
+
+    # 摘要过薄的补一次正文当 description（失败一律保留原摘要，见函数内约定）
+    try:
+        enrich_thin_descriptions(all_items)
+    except Exception as e:          # 兜底：补抓出任何问题都不影响出报
+        print("  正文补抓已跳过:", e)
 
     report = {
         "fetched_at": datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M (北京时间)"),

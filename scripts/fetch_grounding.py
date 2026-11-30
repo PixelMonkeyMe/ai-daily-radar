@@ -59,7 +59,7 @@ def _throttle(host):
     _last_hit[host] = time.time()
 
 
-def _fetch_html(url):
+def _fetch_html(url, timeout=TIMEOUT):
     """取 HTML 原文。失败返回 None（不抛异常，由调用方判空）。"""
     host = urllib.parse.urlparse(url).netloc
     if host in NO_ARTICLE_HOSTS:
@@ -67,7 +67,7 @@ def _fetch_html(url):
     _throttle(host)
     try:
         req = urllib.request.Request(url, headers=PAGE_UA)
-        with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
             if r.status != 200:
                 return None
             raw = r.read(HTML_CAP)
@@ -105,31 +105,42 @@ def _paragraphs(soup):
     return []
 
 
-def article(url):
-    """抓普通文章页正文首段（≤400 字）。这是 API 取不到时的兜底。"""
+def article_text(url, max_chars=ARTICLE_MAX, timeout=TIMEOUT):
+    """抓文章页正文纯文本并截断。取不到（或太短）返回空串。
+
+    审计层的 article() 和抓取层补 description 共用这一份解析，避免两套规则漂移。
+    """
     from bs4 import BeautifulSoup
 
-    html = _fetch_html(url)
+    html = _fetch_html(url, timeout=timeout)
     if not html:
-        return None
+        return ""
     try:
         soup = BeautifulSoup(html, "html.parser")
     except Exception:
-        return None
+        return ""
     for bad in soup(SKIP_TAGS):
         bad.decompose()
 
-    body = _clean(" ".join(_paragraphs(soup)))[:ARTICLE_MAX]
+    body = _clean(" ".join(_paragraphs(soup)))[:max_chars]
     if len(body) >= ARTICLE_MIN:
-        return {"summary": body, "tags": [], "via": "article_html"}
+        return body
 
     # 段落不够（产品页、聚合页）：退到 og:description / meta description
     for attr, val in (("property", "og:description"), ("name", "description")):
         m = soup.find("meta", attrs={attr: val})
         desc = _clean(m.get("content")) if m and m.get("content") else ""
         if len(desc) >= 30:
-            return {"summary": desc[:ARTICLE_MAX], "tags": [], "via": "article_html"}
-    return None
+            return desc[:max_chars]
+    return ""
+
+
+def article(url):
+    """抓普通文章页正文首段（≤400 字）。这是 API 取不到时的兜底。"""
+    text = article_text(url)
+    if not text:
+        return None
+    return {"summary": text, "tags": [], "via": "article_html"}
 
 
 def _get(url, headers=None):
