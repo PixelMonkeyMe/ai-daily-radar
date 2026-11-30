@@ -78,20 +78,48 @@ def main():
 
 
 def _audit_urls(urls):
-    c = {"total": 0, "conflict": [], "ok": 0, "unfetchable": []}
+    """比对收藏条目的「源描述」与「已生成解读」。需与报告 join（收藏表没有正文）。"""
+    gen = {}
+    for f in glob.glob("data/reports/*.json"):
+        d = json.load(open(f, encoding="utf-8"))
+        for it in d.get("items", []):
+            if it.get("url"):
+                gen[it["url"]] = (it.get("what") or "") + " " + (it.get("brief") or "")
+
+    c = {"total": 0, "conflict": [], "agree": 0, "noground": 0,
+         "unfetchable": [], "not_in_report": 0, "with_note": 0}
     for it in urls:
         c["total"] += 1
-        g = resolve({"url": it.get("url") or ""})
+        if it.get("has_note"):
+            c["with_note"] += 1
+        u = it.get("url") or ""
+        if u not in gen:
+            c["not_in_report"] += 1
+            continue
+        g = resolve({"url": u})
         if g["via"] == "none":
             c["unfetchable"].append(it.get("title", "")[:40])
             continue
-        sb = buckets(g["summary"])
-        gb = buckets(g["summary"])
-        c["ok"] += 1
-    print("审计清单 %d 条：可取依据 %d，取不到 %d"
-          % (c["total"], c["ok"], len(c["unfetchable"])))
-    for t in c["unfetchable"][:8]:
-        print("  取不到:", t)
+        sb, gb = buckets(g["summary"]), buckets(gen[u])
+        if not sb:
+            c["noground"] += 1
+        elif gb and not (sb & gb):
+            c["conflict"].append((it.get("title", "")[:38], ",".join(sorted(sb)),
+                                  ",".join(sorted(gb)), g["summary"][:70], bool(it.get("has_note"))))
+        else:
+            c["agree"] += 1
+
+    print("收藏审计 %d 条（其中带备注 %d）" % (c["total"], c["with_note"]))
+    print("  可比对且一致 : %d" % c["agree"])
+    print("  ⚠️ 类别矛盾   : %d" % len(c["conflict"]))
+    print("  ❔ 依据无领域信息: %d" % c["noground"])
+    print("  ❌ 取不到依据  : %d" % len(c["unfetchable"]))
+    print("  ➖ 不在任何报告里: %d" % c["not_in_report"])
+    if c["conflict"]:
+        print(chr(10) + "【类别矛盾】★ = 这条你写过备注")
+        for t, sb, gb, src, note in c["conflict"][:15]:
+            print("  %s %-38s 源=%s 生成=%s" % ("★" if note else " ", t, sb, gb))
+            print("      依据: " + src)
 
 
 if __name__ == "__main__":
