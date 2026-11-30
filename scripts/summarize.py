@@ -321,6 +321,10 @@ def main():
         for a in analyzed:
             src = extra_by_url.get(a.get("url", "")) or extra_by_title.get(a.get("title"), {})
             a.setdefault("extra", src.get("extra", ""))
+            # 落盘依据：记录 AI 解读当时拿到的原文描述，便于事后审计「是否无依据生成」
+            _desc = (src.get("description") or "").strip()
+            a["description"] = _desc
+            a["grounded"] = bool(_desc) and _desc not in ("任务: 通用", "通用")
         report = {"date": date_str, "fetched_at": raw["fetched_at"],
                   "ai_enabled": True, "pipeline": pipeline_ver,
                   "summary": summary, "items": analyzed}
