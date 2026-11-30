@@ -1,0 +1,54 @@
+name: 收藏断言核验
+
+# 只读收藏清单：核验「未发布/不存在/时间戳异常」类断言，产出置信度分档与清单。
+# 不写数据库、不改收藏、不动历史报告。
+
+on:
+  workflow_dispatch:
+    inputs:
+      verify_cap:
+        description: "最多核验多少条（默认 60）"
+        required: false
+        default: "60"
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 安装依赖
+        run: pip install -r requirements.txt
+
+      - name: 核验收藏条目
+        env:
+          SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+          FAV_VERIFY_CAP: ${{ inputs.verify_cap }}
+        run: python scripts/audit_favorites_claims.py > /tmp/fav_claims.md
+
+      - name: 提交置信度文件
+        run: |
+          git config user.name "ai-daily-radar-bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add docs/fav_confidence.json
+          git commit -m "chore(fav): 更新收藏置信度分档" || echo "无变化"
+          git push || echo "推送失败（后续重试）"
+
+      - name: 开 Issue 给用户看
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          {
+            echo "范围：我的收藏　核验上限：${{ inputs.verify_cap }} 条"
+            echo
+            cat /tmp/fav_claims.md
+          } > /tmp/body.md
+          gh issue create --title "收藏核验：否定性断言与置信度（$(date -u +%Y-%m-%d)）" --body-file /tmp/body.md

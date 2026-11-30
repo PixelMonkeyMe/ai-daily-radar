@@ -2,7 +2,7 @@
    依赖: 无。消费方: 全部页面。API 见底部 window.ADR；可变状态（sb/cache/currentUser 等）为模块私有。 */
 (function () {
   /* ── 版本号（唯一来源：升级 fav.js 时只改这里，build_site.py 构建时自动读取注入缓存破坏参数） ── */
-  var APP_VERSION = "3.3d-16";
+  var APP_VERSION = "3.3d-17";
 
   /* ── Supabase 配置 ── */
   var SUPABASE_URL = "https://bvhzexdluniqdwmsxaxw.supabase.co";
@@ -497,6 +497,20 @@
   /* ── 初始化（全部副作用收于此，Node require 时不执行） ── */
   /* ── 收藏卡片构建（收藏页与首页"我的标注"共享，评审通过方案）──
      仅在调用时访问 DOM，顶层零副作用；summary:// 按 data-page 能力分支 */
+  /* 置信度（收藏清单的核验分档）：由 Actions 生成的静态 JSON，按 url 查 */
+  var favConfidence = {};
+  function loadFavConfidence() {
+    if (typeof fetch !== "function") return;
+    fetch("fav_confidence.json", { cache: "no-cache" })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (m) {
+        favConfidence = m || {};
+        window.ADR.favConfidence = favConfidence;
+        document.dispatchEvent(new CustomEvent("favs:changed"));
+      })
+      .catch(function () { /* 没有这个文件也不影响收藏页 */ });
+  }
+
   function buildFavCard(f) {
 
     var card = document.createElement("div");
@@ -573,6 +587,14 @@
       var br = document.createElement("p");
       br.className = "brief"; br.textContent = f.b;
       card.appendChild(br);
+    }
+    /* 置信度：细线小字（DESIGN.md 方向 A，不新增颜色） */
+    var _cf = favConfidence[f.u];
+    if (_cf && _cf.label) {
+      var cfEl = document.createElement("div");
+      cfEl.className = "conf";
+      cfEl.textContent = _cf.label;
+      card.appendChild(cfEl);
     }
     /* Phase 3.3c: 显示完整 AI 分析（非 summary:// 类型） */
     if (f.what || f.industry_use || f.capability || f.assessment || f.risk) {
@@ -1349,6 +1371,7 @@
       buildFavCard: buildFavCard,
       renderNoteMd: renderNoteMd
     };
+    loadFavConfidence();
     init();
   }
 })();

@@ -1,0 +1,172 @@
+#!/usr/bin/env python3
+"""收藏条目：否定性断言核验 + 置信度分档。
+
+只读 Supabase（不写库、不改收藏、不动 URL）：结果写到
+  docs/fav_confidence.json —— 收藏页按 url 查询后展示细线小字
+  stdout 的 markdown —— 由 workflow 开 Issue 给用户看
+"""
+import glob
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import summarize as S  # noqa: E402
+
+BASE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
+SUPABASE = "https://bvhzexdluniqdwmsxaxw.supabase.co/rest/v1/favorites"
+OUT_JSON = os.path.join(BASE, "docs", "fav_confidence.json")
+
+CONF_LABEL = {
+    "high": "置信度：高 · 依据可核验",
+    "medium": "置信度：中 · 已核验或已修正",
+    "low": "置信度：低 · 未核实",
+}
+FIELDS = ("brief", "what", "industry_use", "capability", "assessment", "risk")
+
+
+def fetch_favorites():
+    key = (os.environ.get("SUPABASE_SERVICE_KEY") or "").strip()
+    if not key or key.startswith("${"):
+        print("缺少 SUPABASE_SERVICE_KEY（需在 Actions 里跑）", file=sys.stderr)
+        return []
+    cols = "url,title,source,date,brief,what,industry_use,capability,assessment,risk,importance"
+    req = urllib.request.Request(
+        SUPABASE + "?select=" + cols + "&limit=2000",
+        headers={"apikey": key, "Authorization": "Bearer " + key})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.load(r)
+
+
+def report_index():
+    """url -> 报告里的条目（只为拿 description / grounded）"""
+    idx = {}
+    for f in sorted(glob.glob(os.path.join(BASE, "data", "reports", "*.json"))):
+        try:
+            d = json.load(open(f, encoding="utf-8"))
+        except Exception:
+            continue
+        for it in d.get("items", []):
+            u = it.get("url")
+            if u and u not in idx:
+                idx[u] = it
+    return idx
+
+
+def _sentence_hit(text, pattern):
+    """返回原文里命中的那句话（给用户看「它到底写了什么」）"""
+    for sent in re.split(r"(?<=[。；;！!？?])", text or ""):
+        if pattern.search(sent):
+            return sent.strip()
+    return ""
+
+
+def main():
+    favs = fetch_favorites()
+    if not favs:
+        return 1
+    idx = report_index()
+    print("收藏 %d 条，报告索引 %d 条" % (len(favs), len(idx)), file=sys.stderr)
+
+    try:
+        budget = max(1, int(os.environ.get("FAV_VERIFY_CAP", "60")))
+    except ValueError:
+        budget = 60
+    deadline = time.time() + 300
+    out, wrong, timed, unresolved = {}, [], [], []
+    tiers = {"high": 0, "medium": 0, "low": 0}
+
+    for f in favs:
+        url = f.get("url") or ""
+        if not url:
+            continue
+        item = idx.get(url, {})
+        desc = (item.get("description") or "").strip()
+        thin = S.is_thin_evidence(desc)
+        body = " ".join(str(f.get(k) or "") for k in FIELDS)
+        time_hit = bool(S.TIME_CLAIM.search(body))
+        denial_hit = bool(S.DENIAL_CLAIM.search(body))
+
+        status = ""
+        note = ""
+        source = ""
+        if denial_hit and budget > 0 and time.time() < deadline:
+            budget -= 1
+            try:
+                r = S.verify_item({"title": f.get("title", ""),
+                                   "description": desc,
+                                   "source": f.get("source", "")})
+                status = r.get("status", "unchecked")
+                source = r.get("source", "") or ""
+                if status == "found":
+                    note = "官方页面命中「%s」" % r.get("evidence", "")
+                elif status == "none":
+                    note = "已查 %s 个官方页面未找到" % (r.get("checked") or 1)
+                elif status == "unmapped":
+                    note = "厂商未收录于官方来源表"
+            except Exception as e:
+                status, note = "unchecked", "核验异常"
+                print("核验异常 %s: %s" % (url[:60], e), file=sys.stderr)
+
+        if thin or (denial_hit and status != "found"):
+            conf = "low"
+        elif denial_hit or time_hit:
+            conf = "medium"
+        else:
+            conf = "high"
+        tiers[conf] += 1
+        out[url] = {"level": conf, "label": CONF_LABEL[conf],
+                    "status": status, "note": note, "source": source}
+
+        if status == "found":
+            wrong.append((f, _sentence_hit(body, S.DENIAL_CLAIM), note, source))
+        elif time_hit:
+            timed.append((f, _sentence_hit(body, S.TIME_CLAIM)))
+        elif denial_hit:
+            unresolved.append((f, _sentence_hit(body, S.DENIAL_CLAIM), note))
+
+    os.makedirs(os.path.dirname(OUT_JSON), exist_ok=True)
+    with open(OUT_JSON, "w", encoding="utf-8") as fp:
+        json.dump(out, fp, ensure_ascii=False, indent=1)
+
+    # ── 给用户看的清单（只在 Issue 里出现，不改报告） ──
+    print("## 置信度分档（%d 条收藏）\n" % len(out))
+    print("| 档位 | 条数 |\n|---|---|")
+    for k in ("high", "medium", "low"):
+        print("| %s | %d |" % (CONF_LABEL[k], tiers[k]))
+    print()
+
+    print("## A. 核验后发现「确实说错了」的条目（%d 条）\n" % len(wrong))
+    if not wrong:
+        print("_没有条目被证伪。_\n")
+    for f, sent, note, source in wrong:
+        host = source.split("/")[2] if "://" in source else source
+        print("### %s" % (f.get("title") or "")[:70])
+        print("- 原文断言：`%s`" % (sent or "(见条目正文)"))
+        print("- 核验结果：官方页面确认该产品存在 → **原断言错误**")
+        print("- 证据：%s（%s）" % (note, host))
+        print("- 官方链接：%s" % source)
+        print("- 建议：删除「未发布/不存在」类结论，改为「据 %s 官方页面，该产品已发布」\n" % host)
+
+    print("## B. 时间类判断（一律错误，%d 条）\n" % len(timed))
+    print("> 依据是模型的训练截止时间，不是事实。这类判断已被流水线无条件删除。\n")
+    for f, sent in timed[:12]:
+        print("- **%s** — `%s`" % ((f.get("title") or "")[:60], sent or "(时间类断言)"))
+    if len(timed) > 12:
+        print("- ……还有 %d 条" % (len(timed) - 12))
+    print()
+
+    print("## C. 查了但没查到的（%d 条，不改原文，标为低置信）\n" % len(unresolved))
+    for f, sent, note in unresolved[:12]:
+        print("- **%s** — `%s`（%s）" % ((f.get("title") or "")[:60], sent or "-", note))
+    if len(unresolved) > 12:
+        print("- ……还有 %d 条" % (len(unresolved) - 12))
+    print("\n_找不到只能说明没找到，不能据此认定「不存在」。_")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
