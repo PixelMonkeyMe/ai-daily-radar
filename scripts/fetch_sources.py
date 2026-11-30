@@ -86,9 +86,17 @@ _HF_TEMPLATE = re.compile(
     r"licensed under|license|apache-?2\.0|mit\b|llama2?\b.*license|"
     r"citation|bibtex|@article|citing this model|please cite|"
     r"for more (?:information|details)|"
-    r"^(?:read our|see our|follow us|join our|get started|download the|"
+    r"^(?:read our|see our|see an example|follow us|join our|get started|download the|"
     r"check out|visit our|try it)|"
+    # 门禁模型的「同意访问」法律声明：实测 LTX 的卡正文全是这段
+    r"agree and access|privacy policy|terms of use|contact details|request access|"
+    r"hugging face will (?:share|process)|gated (?:repo|model)|"
     r"许可证|版权所有|引用本文", re.I)
+# 卡片顶部常见链接词（通常和正文黏在一行），剥掉再判
+_NAV_PREFIX = re.compile(
+    r"^(?:(?:playground|tinker cookbook|discord|website|whitepaper|demo(?: & examples)?|"
+    r"blog|github|docs?|paper|model card|hugging face|community|space)[\s|·:、,-]*)+",
+    re.I)
 _HF_META_KEYS = {
     "license", "license_name", "license_link", "base_model", "base_model_relation",
     "library_name", "tags", "datasets", "language", "pipeline_tag", "model_type",
@@ -127,6 +135,7 @@ def hf_card_clean(md, max_chars=DESC_MAX):
     body = clean_text(_URL.sub(" ", body))   # 句内残留链接也去掉
     # 导航条常和正文黏在一行：Playground | Demo | Discord 真正的描述…
     body = clean_text(re.sub(r"^(?:(?:[^|。.!?\n]{1,24})\s*\|\s*){1,4}", " ", body))
+    body = clean_text(_NAV_PREFIX.sub("", body))
     # 句子级：模板/许可证/引用套话不要
     sents = re.split(r"(?<=[。！？!?])\s+|(?<=\.)\s+", body)
     kept = [s.strip() for s in sents

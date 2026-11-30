@@ -268,6 +268,26 @@ class TestHuggingFaceCard(unittest.TestCase):
         finally:
             requests.get = orig
 
+    def test_gated_model_legal_notice_rejected(self):
+        card = (
+            '---' + chr(10) + 'license: other' + chr(10) + '---' + chr(10)
+            + 'When you click “Agree and Access”, Hugging Face will share with '
+            + 'us your contact details. In accordance with our Privacy Policy we may '
+            + 'process and use your data.' + chr(10)
+        )
+        self.assertEqual(F.hf_card_clean(card), '')
+
+    def test_nav_vocabulary_prefix_stripped(self):
+        card = (
+            '---' + chr(10) + 'license: mit' + chr(10) + '---' + chr(10)
+            + 'Discord A 27B ternary model built for agents, for llama.cpp '
+            + '(CUDA, Metal, CPU), roughly 9x smaller than FP16 while keeping '
+            + 'agentic tool calling quality.' + chr(10)
+        )
+        out = F.hf_card_clean(card)
+        self.assertTrue(out.startswith('A 27B ternary model'))
+        self.assertNotIn('Discord', out)
+
     def test_cleaned_text_still_judged_thin_if_short(self):
         # 剥完只剩几十个字符也算薄（is_thin_evidence 是唯一标准）
         from summarize import is_thin_evidence
