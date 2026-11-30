@@ -196,8 +196,8 @@
   "source": ""
  },
  "https://deepmind.google/models/gemini/": {
-  "level": "high",
-  "label": "置信度：高 · 依据可核验",
+  "level": "low",
+  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -245,8 +245,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/10/505852.html": {
-  "level": "high",
-  "label": "置信度：高 · 依据可核验",
+  "level": "low",
+  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -266,8 +266,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/10/503107.html": {
-  "level": "high",
-  "label": "置信度：高 · 依据可核验",
+  "level": "low",
+  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -308,8 +308,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/10/503244.html": {
-  "level": "high",
-  "label": "置信度：高 · 依据可核验",
+  "level": "low",
+  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -504,8 +504,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/10/506686.html": {
-  "level": "high",
-  "label": "置信度：高 · 依据可核验",
+  "level": "low",
+  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -539,8 +539,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/11/507533.html": {
-  "level": "medium",
-  "label": "置信度：中 · 已核验或已修正",
+  "level": "low",
+  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -560,8 +560,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/11/507448.html": {
-  "level": "high",
-  "label": "置信度：高 · 依据可核验",
+  "level": "low",
+  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -609,8 +609,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/10/505032.html": {
-  "level": "high",
-  "label": "置信度：高 · 依据可核验",
+  "level": "low",
+  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -630,8 +630,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/11/508466.html": {
-  "level": "high",
-  "label": "置信度：高 · 依据可核验",
+  "level": "low",
+  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -665,8 +665,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/11/508787.html": {
-  "level": "high",
-  "label": "置信度：高 · 依据可核验",
+  "level": "low",
+  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
@@ -686,8 +686,8 @@
   "source": ""
  },
  "https://www.qbitai.com/2026/11/508998.html": {
-  "level": "high",
-  "label": "置信度：高 · 依据可核验",
+  "level": "low",
+  "label": "置信度：低 · 未核实",
   "status": "",
   "note": "",
   "source": ""
