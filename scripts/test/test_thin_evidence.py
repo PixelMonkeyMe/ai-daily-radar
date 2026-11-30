@@ -68,8 +68,10 @@ class TestSufficientPayloadUnchanged(unittest.TestCase):
                   "description": "An agentic skills framework & software development methodology that works.",
                   "extra": "Shell | 1,234"}]
         payload = self.capture(summarize.call_qwen_summary, items)
-        # 提示词：与改造前同一个常量，一个字符都没改
-        self.assertEqual(payload["messages"][0]["content"], summarize.QWEN_SUMMARY_PROMPT)
+        # 提示词主体与改造前同一个常量，一个字符都没改；后面只追加日期块
+        system = payload["messages"][0]["content"]
+        self.assertTrue(system.startswith(summarize.QWEN_SUMMARY_PROMPT))
+        self.assertIn("当前日期", system)
         # 用户消息：仍是「请解读以下资讯：\n + 原始 JSON」
         self.assertEqual(payload["messages"][1]["content"],
                          "请解读以下资讯：\n" + json.dumps(items, ensure_ascii=False))
@@ -171,7 +173,7 @@ class TestEndToEndMain(unittest.TestCase):
     def _fake_post(self, api_url, api_key, payload, label="api"):
         msgs = payload["messages"]
         system = msgs[0]["content"] if msgs[0].get("role") == "system" else ""
-        if system == summarize.THIN_SUMMARY_PROMPT:
+        if system.startswith(summarize.THIN_SUMMARY_PROMPT):
             # 模型不听话，照样写了行业价值和场景
             return [{"title": "SulphurAI/Sulphur-3", "url": "https://huggingface.co/a/s3",
                      "source": "HuggingFace 热门模型", "brief": "一个文本生成模型",
@@ -179,14 +181,14 @@ class TestEndToEndMain(unittest.TestCase):
                      "industry_use": "可用于施工成本管控",
                      "capability": "上传图纸后自动解析",
                      "assessment": "属于基础模型。", "risk": "适合用在工地巡检场景。"}]
-        if system == summarize.QWEN_SUMMARY_PROMPT:
+        if system.startswith(summarize.QWEN_SUMMARY_PROMPT):
             return [{"title": "obra/superpowers", "url": "https://github.com/o/s",
                      "source": "GitHub 趋势榜", "brief": "AI 编程技能框架",
                      "what": "一个面向 AI 编程助手的技能框架。",
                      "industry_use": "与交通行业无直接关联。",
                      "capability": "帮开发者组织复杂任务。",
                      "assessment": "社区活跃。", "risk": "生态尚早。"}]
-        if system == summarize.KIMI_SCORE_PROMPT:
+        if system.startswith(summarize.KIMI_SCORE_PROMPT):
             return [{"title": "SulphurAI/Sulphur-3", "url": "https://huggingface.co/a/s3",
                      "importance": 2, "maturity": "B"},
                     {"title": "obra/superpowers", "url": "https://github.com/o/s",

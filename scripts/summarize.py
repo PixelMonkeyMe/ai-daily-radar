@@ -218,12 +218,26 @@ def _post_json(api_url, api_key, payload, label="api"):
     return None
 
 
-def call_qwen_summary(items, retries=2):
+def date_context(date_str):
+    """告诉模型「现在是哪天」。模型没有内置时钟，不告诉它就会拿训练截止当现在，
+    看到 2026 年的条目就判「未来日期、数据异常」——那 3 条时间错误就是这么来的。"""
+    d = (date_str or "").strip() or "未知"
+    return ("【当前时间】\n当前日期：%s。今天抓到的资讯日期不会晚于这个日期。\n"
+            "你自己的知识可能早于这个日期：不要根据自身训练知识判断某个日期是否"
+            "「异常」「属于未来」或「疑似虚构」。\n" % d)
+
+
+def _with_date(prompt, date_str):
+    """把日期块接在系统提示词后面（系统提示词本身保持不变，便于比对）"""
+    return prompt + "\n\n" + date_context(date_str)
+
+
+def call_qwen_summary(items, date_str="", retries=2):
     """Qwen 生成摘要字段（不含 importance）"""
     payload = {
         "model": QWEN_MODEL,
         "messages": [
-            {"role": "system", "content": QWEN_SUMMARY_PROMPT},
+            {"role": "system", "content": _with_date(QWEN_SUMMARY_PROMPT, date_str)},
             {"role": "user", "content": "请解读以下资讯：\n" + json.dumps(items, ensure_ascii=False)},
         ],
     }
@@ -254,12 +268,12 @@ THIN_SUMMARY_PROMPT = """你是一位资深的 AI 技术编辑，服务对象是
 - 只输出 JSON 数组本身，不要用 markdown 代码块包裹，不要任何其他文字"""
 
 
-def call_qwen_summary_thin(items, retries=2):
+def call_qwen_summary_thin(items, date_str="", retries=2):
     """薄依据条目单独调用：请求的字段里没有 industry_use / capability"""
     payload = {
         "model": QWEN_MODEL,
         "messages": [
-            {"role": "system", "content": THIN_SUMMARY_PROMPT},
+            {"role": "system", "content": _with_date(THIN_SUMMARY_PROMPT, date_str)},
             {"role": "user", "content": "请解读以下资讯：\n" + json.dumps(items, ensure_ascii=False)},
         ],
     }
@@ -936,13 +950,13 @@ def _merge_in_input_order(items, results):
     return ordered + left if ordered else results
 
 
-def call_kimi_score(items, retries=2):
+def call_kimi_score(items, date_str="", retries=2):
     """Kimi 只做 importance 评分"""
     payload = {
         "model": KIMI_MODEL,
         "thinking": {"type": "disabled"},
         "messages": [
-            {"role": "system", "content": KIMI_SCORE_PROMPT},
+            {"role": "system", "content": _with_date(KIMI_SCORE_PROMPT, date_str)},
             {"role": "user", "content": "请评分以下资讯：\n" + json.dumps(items, ensure_ascii=False)},
         ],
     }
@@ -992,13 +1006,13 @@ _KIMI_FULL_PROMPT = """你是一位资深的 AI 与开源技术分析师，服�
 - 评估要有依据，不确定就说不确定"""
 
 
-def _call_kimi_full(items, retries=2):
+def _call_kimi_full(items, date_str="", retries=2):
     """Kimi 全量解读（仅 fallback，无 Qwen 时使用）"""
     payload = {
         "model": KIMI_MODEL,
         "thinking": {"type": "disabled"},
         "messages": [
-            {"role": "system", "content": _KIMI_FULL_PROMPT},
+            {"role": "system", "content": _with_date(_KIMI_FULL_PROMPT, date_str)},
             {"role": "user", "content": "请解读以下资讯：\n" + json.dumps(items, ensure_ascii=False)},
         ],
     }
@@ -1015,6 +1029,7 @@ def main():
         summary = None
     else:
         raw = json.load(open(RAW, encoding="utf-8"))
+        date_str = raw["fetched_at"][:10]
         items = [{"title": i["title"], "url": i["url"], "source": i["source"],
                   "description": i.get("description", ""), "extra": i.get("extra", "")}
                  for i in raw["items"]]
@@ -1061,7 +1076,7 @@ def main():
             qwen_results = []
             # 依据充分：提示词与请求体保持原样，不改一个字
             for i in range(0, len(suf_items), chunk):
-                part = call_qwen_summary(suf_items[i:i + chunk])
+                part = call_qwen_summary(suf_items[i:i + chunk], date_str)
                 if part:
                     qwen_results.extend(part)
                 else:
@@ -1070,7 +1085,7 @@ def main():
             if thin_items:
                 print(f"  依据过薄 {len(thin_items)} 条，走受限提示词")
                 for i in range(0, len(thin_items), chunk):
-                    part = call_qwen_summary_thin(thin_items[i:i + chunk])
+                    part = call_qwen_summary_thin(thin_items[i:i + chunk], date_str)
                     if part:
                         qwen_results.extend(part)
                     else:
@@ -1090,7 +1105,7 @@ def main():
                             "brief": a.get("brief", ""),
                             "what": a.get("what", "")}
                            for a in analyzed]
-            scores = call_kimi_score(score_items)
+            scores = call_kimi_score(score_items, date_str)
             if scores:
                 # 双层对齐：url 精确匹配优先，title 兜底（防 LLM 改写标题导致错配）
                 score_by_url = {s.get("url", ""): s for s in scores if s.get("url")}
@@ -1112,7 +1127,7 @@ def main():
             chunk = 18
             kimi_results = []
             for i in range(0, len(items), chunk):
-                part = _call_kimi_full(items[i:i + chunk])
+                part = _call_kimi_full(items[i:i + chunk], date_str)
                 if part:
                     kimi_results.extend(part)
                 else:

@@ -245,6 +245,37 @@ class TestSourceProvenance(unittest.TestCase):
             S._fetch_raw = orig
 
 
+class TestDateContext(unittest.TestCase):
+    """模型没有内置时钟：单条解读/评分必须注入当前日期，否则它拿训练截止当现在"""
+
+    def test_date_block_content(self):
+        blk = S.date_context("2026-11-30")
+        self.assertIn("2026-11-30", blk)
+        self.assertIn("不会晚于", blk)
+        self.assertIn("不要根据自身训练知识判断", blk)
+
+    def _captured(self, fn, **kw):
+        got = {}
+        orig = S._post_json
+        S._post_json = lambda u, k, payload, label="api": got.setdefault("p", payload)
+        try:
+            fn([{"title": "t", "url": "u"}], **kw)
+        finally:
+            S._post_json = orig
+        return got["p"]["messages"][0]["content"]
+
+    def test_every_call_injects_date(self):
+        for fn in (S.call_qwen_summary, S.call_qwen_summary_thin,
+                   S.call_kimi_score, S._call_kimi_full):
+            sysmsg = self._captured(fn, date_str="2026-11-30")
+            self.assertIn("当前日期：2026-11-30", sysmsg, fn.__name__)
+
+    def test_base_prompt_unchanged(self):
+        # 只追加，不改主体：便于和历史提示词比对
+        sysmsg = self._captured(S.call_qwen_summary, date_str="2026-11-30")
+        self.assertTrue(sysmsg.startswith(S.QWEN_SUMMARY_PROMPT))
+
+
 class TestOfficialMap(unittest.TestCase):
     """厂商 → 官方来源：映射表驱动，不走开放式搜索"""
 

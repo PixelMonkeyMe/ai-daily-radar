@@ -19,11 +19,12 @@ def _fake_llm(per_item):
     def _post(api_url, api_key, payload, label="api"):
         msgs = payload["messages"]
         system = msgs[0]["content"] if msgs[0].get("role") == "system" else ""
-        if system == S.THIN_SUMMARY_PROMPT:
+        # 系统提示词现在会追加【当前时间】块，用 startswith 匹配
+        if system.startswith(S.THIN_SUMMARY_PROMPT):
             return [per_item["thin"]]
-        if system == S.QWEN_SUMMARY_PROMPT:
+        if system.startswith(S.QWEN_SUMMARY_PROMPT):
             return [per_item["full"]]
-        if system == S.KIMI_SCORE_PROMPT:
+        if system.startswith(S.KIMI_SCORE_PROMPT):
             user = msgs[-1]["content"]
             out = []
             for key in ("full", "thin"):
