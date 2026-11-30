@@ -85,8 +85,8 @@ VERIFY_MAX_ITEMS = 5        # 每天最多核验几条，防个别日子爆量
 VERIFY_ENABLED = os.environ.get("ADR_VERIFY", "1") != "0"
 VERIFY_BUDGET = 30          # 单次核验总预算（秒）
 VERIFY_TIMEOUT = 6
-PAGE_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-           "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+PAGES_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
 VENDOR_SOURCES = (
     ("gemini", ("https://blog.google/technology/ai/",
                 "https://deepmind.google/discover/blog/")),
@@ -347,126 +347,151 @@ def _fetch_verify_page(url, timeout=VERIFY_TIMEOUT):
         return ""
 
 
-OFFICIAL_DOMAINS = ("blog.google", "deepmind.google", "openai.com", "anthropic.com",
-                    "qwen.ai", "ai.meta.com", "blogs.microsoft.com")
+# 厂商 → 权威来源：不在代码里写死，改 data/sources/official_map.json
+OFFICIAL_MAP_PATH = os.path.join(BASE, "data", "sources", "official_map.json")
+_OFFICIAL_MAP = None
 
 
-def _queries(text):
-    """生成 1-3 个搜索查询变体。
+def _official_map():
+    global _OFFICIAL_MAP
+    if _OFFICIAL_MAP is None:
+        try:
+            with open(OFFICIAL_MAP_PATH, encoding="utf-8") as f:
+                _OFFICIAL_MAP = (json.load(f) or {}).get("vendors", {})
+        except Exception as e:
+            print("  官方来源表读取失败（核验将全部按未核验处理）:", e)
+            _OFFICIAL_MAP = {}
+    return _OFFICIAL_MAP
 
-    标题里的第一个拉丁词常是人名/主语（Tibo），直接拿去搜索会被带偏；
-    所以除了全量查询，再补一个「去掉首词」和一个「最后两个词」的变体。
+
+def _normalize(text):
+    """归一化：小写，非字母数字/汉字一律变空格（Gemini-4-Neon → gemini 4 neon）"""
+    return re.sub(r"[^0-9a-z一-鿿]+", " ", (text or "").lower()).strip()
+
+
+def _phrase_tokens(title):
+    """标题里的词（保留数字）——拼实体短语用"""
+    words = re.findall(r"[A-Za-z][A-Za-z0-9.+-]{1,}|\d{1,3}", title or "")
+    return [w for w in words if w.lower() not in _TOKEN_STOP]
+
+
+def _entity_phrases(title):
+    """连续实体短语，长的优先：Gemini 4 Neon → gemini 4 neon / gemini 4 / 4 neon
+
+    必须是「连在一起的几个词」——索引页里「Gemini」和「Quantum」各自出现很常见，
+    散词匹配会把不存在的产品判成存在。
     """
-    alpha = re.findall(r"[A-Za-z][A-Za-z0-9.+-]{2,}", text or "")
-    alpha = [w for w in alpha if w.lower() not in _TOKEN_STOP]
-    if not alpha:
-        return []
-    variants = [" ".join(alpha[:4])]
-    if len(alpha) >= 3:
-        variants.append(" ".join(alpha[1:4]))
-    if len(alpha) >= 2:
-        variants.append(" ".join(alpha[-2:]))
+    toks = _phrase_tokens(title)
+    alias = {a.lower() for e in _official_map().values() for a in e.get("aliases", [])}
     out = []
-    for v in variants:
-        if v and v not in out:
-            out.append(v)
-    return out[:3]
+    for n in (4, 3, 2):
+        for i in range(len(toks) - n + 1):
+            win = toks[i:i + n]
+            if all(t.isdigit() for t in win):
+                continue                       # 纯数字短语没有辨识度
+            # 窗口里至少要有一个「有辨识度」的词：非厂商名的词，或版本号数字
+            if not any((t.isdigit() and len(t) >= 1) or
+                       (len(t) >= 3 and t.lower() not in alias) for t in win):
+                continue
+            phrase = _normalize(" ".join(win))
+            if phrase and phrase not in out:
+                out.append(phrase)
+    return out[:6]
 
 
-def _page_hits(tokens, page):
-    """页面上命中的词。要求≥️2 个不同词——单词命中太容易误报。
-
-    标题只给出一个词时（如 FooBar 9000）不做核验，宁可写「未能核实」。
-    """
+def _page_match(page, phrases, slugs=()):
+    """页面上是否出现实体短语（或它的 slug 形式）。返回命中的短语，否则空串。"""
     if not page:
-        return []
+        return ""
+    flat = _normalize(page)
+    for p in phrases:
+        if p and (" " + p + " ") in (" " + flat + " "):
+            return p
     low = page.lower()
-    return [t for t in tokens if len(t) >= 3 and t.lower() in low]
+    for slug in slugs:
+        if len(slug) >= 6 and slug in low:
+            return slug
+    return ""
 
 
-def _search_links(query, timeout=VERIFY_TIMEOUT):
-    """Bing 的 RSS 模式：返回真实结果链接（官方域名优先）。
+def _slug_candidates(title):
+    """从标题拼候选 slug，长的优先：Gemini 4 Neon → gemini-4-neon / gemini-4 / 4-neon"""
+    words = re.findall(r"[A-Za-z][A-Za-z0-9.+]*|\d+", title or "")
+    words = [w for w in words if w.lower() not in _TOKEN_STOP]
+    out = []
+    for n in (3, 2):
+        for i in range(len(words) - n, -1, -1):
+            slug = "-".join(words[i:i + n]).lower()
+            if len(slug) >= 6 and slug not in out:
+                out.append(slug)
+    return out[:4]
 
-    不能拿搜索结果页当证据——它必然回显我们查的词。这里只借它「找到」页面，
-    是不是真的存在，要回到那个页面本身去核对。
-    """
+
+def _fetch_raw(url, timeout=VERIFY_TIMEOUT):
+    """核验用取页：返回 (status, html)。失败返回 (0, "")，绝不抛异常。"""
     try:
-        import feedparser
-        r = requests.get("https://www.bing.com/search",
-                         params={"format": "rss", "q": query},
-                         headers={"User-Agent": PAGE_UA}, timeout=timeout)
-        if r.status_code != 200:
-            return []
-        feed = feedparser.parse(r.content)
+        r = requests.get(url, headers={"User-Agent": PAGES_UA}, timeout=timeout,
+                         allow_redirects=True)
+        return r.status_code, (r.text or "")
     except Exception:
-        return []
-    links, seen = [], set()
-    for e in feed.entries[:8]:
-        u = e.get("link") or ""
-        if not u or u in seen:
-            continue
-        seen.add(u)
-        links.append((u, e.get("title") or ""))
-    # 官方域名排前面
-    links.sort(key=lambda ut: 0 if any(d in ut[0] for d in OFFICIAL_DOMAINS) else 1)
-    return links
+        return 0, ""
+
+
+def _detect_vendor(item):
+    """从标题/正文认出厂商。返回 (key, entry) 或 (None, None)。"""
+    text = " ".join(str(item.get(k) or "") for k in ("title", "description", "source"))
+    low = text.lower()
+    best = (None, None, -1)
+    for key, entry in _official_map().items():
+        for alias in entry.get("aliases", []):
+            a = alias.lower()
+            if a and a in low and len(a) > best[2]:
+                best = (key, entry, len(a))
+    return best[0], best[1]
 
 
 def verify_item(item, deadline=None, timeout=VERIFY_TIMEOUT):
-    """就「官方未发布」这类断言去核验。返回 {status, evidence, source}。
+    """按「厂商 → 权威来源」表去官方站点核对。不走开放式搜索。
 
-    status: official（官方页面/官方结果标题命中）/ web（其它页面命中）/ none。
-    none 时上层必须写「未能核实」，绝不允许据此断言「不存在」。
-
-    顺序：搜索先行（RSS 约 1s，且能直接给出官方结果标题）→ 候选页 → 官方入口页。
-    官方站的索引页往往只有一句 slogan，放在最后兜底，省得白等超时。
+    返回 {status, evidence, source, checked}：
+      found    —— 官方页面上找到该实体
+      none     —— 查了官方页面但没找到（只能说明没找到，不能说明未发布）
+      unmapped —— 厂商不在表里 / 拼不出实体词
     """
     title = item.get("title") or ""
     toks = _tokens(title)
-    if not toks:
-        return {"status": "none", "evidence": "", "source": ""}
     deadline = deadline or (time.time() + 15)
+    key, entry = _detect_vendor(item)
+    if not key or not entry or len(toks) < 2:
+        return {"status": "unmapped", "evidence": "", "source": "", "checked": 0}
 
-    # 1) 搜索：命中官方域名的结果标题就足以说明「官方站上确有此物」
-    links = []
-    for q in _queries(title):
+    slugs = _slug_candidates(title)
+    urls = []
+    for src in sorted(entry.get("sources", []), key=lambda x: x.get("tier", 9)):
+        tpl = src.get("url") or ""
+        if "{slug}" in tpl:
+            urls.extend(tpl.replace("{slug}", s) for s in slugs)
+        else:
+            urls.append(tpl)
+    urls = list(dict.fromkeys(urls))
+
+    phrases = _entity_phrases(title)
+    if not phrases:
+        return {"status": "unmapped", "evidence": "", "source": "", "checked": 0}
+    checked = 0
+    for url in urls[:5]:
         if time.time() > deadline:
             break
-        links = _search_links(q, timeout=timeout)
-        if any(any(d in u for d in OFFICIAL_DOMAINS) for u, _ in links):
-            break
-    for url, rtitle in links[:4]:
-        official = any(d in url for d in OFFICIAL_DOMAINS)
-        title_hits = _page_hits(toks, rtitle)
-        if official and len(title_hits) >= 2:
-            return {"status": "official", "evidence": " ".join(title_hits[:2]),
-                    "source": url}
-
-    # 2) 候选页面本身
-    checked = set()
-    for url, _ in links[:3]:
-        if url in checked or time.time() > deadline:
+        status, body = _fetch_raw(url, timeout=timeout)
+        if status != 200 or not body:
             continue
-        checked.add(url)
-        hits = _page_hits(toks, _fetch_verify_page(url, timeout=timeout))
-        if len(hits) >= 2:
-            official = any(d in url for d in OFFICIAL_DOMAINS)
-            return {"status": "official" if official else "web",
-                    "evidence": " ".join(hits[:2]), "source": url}
-
-    # 3) 已知厂商入口页兜底
-    low = title.lower()
-    direct = []
-    for kw, urls in VENDOR_SOURCES:
-        if kw in low:
-            direct.extend(urls)
-    for url in list(dict.fromkeys(direct))[:2]:
-        if url in checked or time.time() > deadline:
-            continue
-        hits = _page_hits(toks, _fetch_verify_page(url, timeout=timeout))
-        if len(hits) >= 2:
-            return {"status": "official", "evidence": " ".join(hits[:2]), "source": url}
-    return {"status": "none", "evidence": "", "source": ""}
+        checked += 1
+        hit = _page_match(body, phrases, slugs)
+        if hit:
+            return {"status": "found", "evidence": hit, "source": url,
+                    "checked": checked}
+    return {"status": "none", "evidence": "", "source": "",
+            "checked": checked or len(urls[:5])}
 
 
 def _strip_time_claims(text):
@@ -555,20 +580,28 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
                     result = verify_item(a)
                 except Exception:
                     result = {"status": "none", "evidence": "", "source": ""}
-            if result["status"] == "none":
-                stats["unverified"] += 1
-            else:
+            status = result.get("status", "unmapped")
+            if status == "found":
                 stats["verified"] += 1
+                host = urllib.parse.urlparse(result["source"]).netloc.replace("www.", "")
+                note = ("核验：官方已发布，见 %s（命中「%s」）。"
+                        % (host, result["evidence"]))
+            else:
+                stats["unverified"] += 1
+                if status == "none":
+                    note = ("核验：已查 %s 个官方页面，未找到相关页面——"
+                            "找不到只能说明没找到，不能据此认定未发布。"
+                            % (result.get("checked") or 1))
+                else:
+                    note = ("核验：该厂商未收录于官方来源表，未核验；"
+                            "本条超出模型知识范围。")
             for k in CLAIM_FIELDS:
                 if a.get(k):
                     a[k], _ = _strip_denial_sentences(a[k])
-            note = ("核验：官方渠道未检索到该说法，本条超出模型知识范围，未能核实。"
-                    if result["status"] == "none" else
-                    "核验：已在%s检索到相关线索（%s），原「未发布」类判断已撤回。"
-                    % ("官方页面" if result["status"] == "official" else "搜索结果",
-                       result["evidence"]))
             a["verify_note"] = note
-            a["verify_source"] = result["source"]
+            a["verify_status"] = status
+            if result.get("source"):
+                a["verify_source"] = result["source"]
             base = str(a.get("assessment") or "").rstrip("。 ，,；;、. ")
             a["assessment"] = (base + "。" + note) if base else note
 
@@ -586,7 +619,7 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
         else:
             a["assessment"] = re.sub(r"[；;，,、]\s*$", "。",
                                      str(a["assessment"]).strip())
-        verified = str(a.get("verify_note", "")).startswith("核验：已在")
+        verified = a.get("verify_status") == "found"
         if thin or (had_denial and not verified):
             a["confidence"] = "low"
         elif had_time or had_denial:

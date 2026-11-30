@@ -1,4 +1,4 @@
-name: 临时·官方源核准
+name: 临时·映射表核验实测
 on: { workflow_dispatch: }
 permissions: { contents: read }
 jobs:
@@ -9,55 +9,51 @@ jobs:
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
       - run: pip install requests
-      - name: 官方 URL 逐个核准
+      - name: 核验实测
         run: |
           python - <<'EOF'
-          import requests, time, re
-          UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-                                "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"}
-          urls = [
-            # Google / DeepMind
-            "https://blog.google/technology/ai/",
-            "https://blog.google/products/gemini/",
-            "https://blog.google/search/?q=Neon",
-            "https://blog.google/innovation-and-ai/",
-            "https://deepmind.google/models/model-cards/gemini-4-neon/",
-            "https://deepmind.google/models/",
-            "https://deepmind.google/discover/blog/",
-            # OpenAI
-            "https://openai.com/news/",
-            "https://openai.com/index/",
-            # Anthropic
-            "https://www.anthropic.com/news",
-            "https://docs.anthropic.com/en/docs/about-claude/models/overview",
-            # Meta / Microsoft
-            "https://ai.meta.com/blog/",
-            "https://blogs.microsoft.com/ai/",
-            "https://azure.microsoft.com/en-us/blog/",
-            # 国内
-            "https://qwen.ai/blog",
-            "https://www.alibabacloud.com/blog",
-            "https://github.com/QwenLM",
-            "https://www.deepseek.com/",
-            "https://github.com/deepseek-ai",
-            "https://www.moonshot.cn/",
-            "https://platform.moonshot.cn/",
-            "https://www.volcengine.com/",
-            "https://github.com/bytedance",
-            "https://www.zhipuai.cn/",
-            "https://github.com/THUDM",
-            "https://www.sensetime.com/",
+          import sys, re, html, time
+          sys.path.insert(0, "scripts")
+          import summarize as S
+
+          m = S._official_map()
+          print("映射表：%d 个厂商 / %d 条来源 URL" % (
+              len(m), sum(len(v['sources']) for v in m.values())))
+
+          cases = [
+            "谷歌Tibo亲授Gemini 4 Neon内部打开方式！第一步：删光旧规则",
+            "谷歌发布 Gemini 9 Quantum 超级模型",
+            "OpenAI 官方未发布 GPT-6",
+            "Claude Opus 5.5",
+            "某小厂发布 FooBar 9000 超导芯片",
           ]
-          for u in urls:
+          print("\n== 核验结果 ==")
+          for t in cases:
               t0 = time.time()
-              try:
-                  r = requests.get(u, headers=UA, timeout=12, allow_redirects=True)
-                  b = r.text or ""
-                  print("%-64s %3d %7d字 %4.1fs Neon=%-5s title=%s" % (
-                      u[:64], r.status_code, len(b), time.time()-t0,
-                      "Neon" in b,
-                      (re.search(r"<title>(.*?)</title>", b, re.S).group(1).strip()[:40]
-                       if re.search(r"<title>(.*?)</title>", b, re.S) else "-")))
-              except Exception as e:
-                  print("%-64s ERR %-16s %s" % (u[:64], type(e).__name__, str(e)[:40]))
+              r = S.verify_item({"title": t})
+              print("%-40s %-9s %-16s checked=%-2s %4.1fs" % (
+                  t[:40], r["status"], r["evidence"], r.get("checked"), time.time()-t0))
+              if r.get("source"):
+                  print("      %s" % r["source"])
+
+          # 贴实际抓到的片段
+          print("\n== 实际抓到的片段（deepmind model card）==")
+          u = "https://deepmind.google/models/model-cards/gemini-4-neon/"
+          st, body = S._fetch_raw(u, timeout=12)
+          print("status=%s len=%d" % (st, len(body)))
+          for m2 in list(re.finditer("Neon", body))[:2]:
+              frag = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body[max(0,m2.start()-120):m2.end()+120])).strip()
+              print("  …%s…" % html.unescape(frag)[:220])
+
+          print("\n== 实际抓到的片段（blog.google 产品页）==")
+          u2 = "https://blog.google/products/gemini/"
+          st2, body2 = S._fetch_raw(u2, timeout=12)
+          print("status=%s len=%d" % (st2, len(body2)))
+          ph = S._entity_phrases(cases[0])
+          for p in ph:
+              idx = S._normalize(body2).find(p)
+              print("  短语 %-16r -> %s" % (p, "命中" if idx >= 0 else "未命中"))
+          for m2 in list(re.finditer("Neon", body2))[:2]:
+              frag = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body2[max(0,m2.start()-110):m2.end()+110])).strip()
+              print("  …%s…" % html.unescape(frag)[:200])
           EOF
