@@ -121,5 +121,24 @@ class TestArticleTextShared(unittest.TestCase):
         self.assertEqual(article_text("https://no-such-host.invalid/x", timeout=2), "")
 
 
+class TestBoilerplateGuard(unittest.TestCase):
+    """站点固定文案不能当依据（arXivLabs / cookie / 订阅提示）"""
+
+    def test_boilerplate_paragraph_skipped(self):
+        from bs4 import BeautifulSoup
+        from fetch_grounding import _paragraphs
+        html = ("<html><body><div class='content'>"
+                "<p>arXivLabs is a framework that allows collaborators to develop "
+                "and share new arXiv features directly on our website.</p>"
+                "<p>We study the asymptotics of Toeplitz plus Hankel determinants "
+                "with non-identical symbols and give a full uniform expansion valid "
+                "in the whole regime, which settles the open question left in the "
+                "previous literature on this model.</p>"
+                "</div></body></html>")
+        paras = _paragraphs(BeautifulSoup(html, "html.parser"))
+        self.assertEqual(len(paras), 1)
+        self.assertIn("asymptotics", paras[0])
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

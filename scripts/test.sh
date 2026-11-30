@@ -151,7 +151,7 @@ if [ "$TEST_MODE" = "full" ] || [ "$TEST_MODE" = "python" ]; then
     fi
   done
   if [ "$PY_CASE_FAIL" -eq 0 ]; then
-    pass "Python 单元测试（依据厚度 14 项 + 正文补抓 8 项）"
+    pass "Python 单元测试（依据厚度 + 正文补抓）"
   fi
 else
   skip "Python 单元测试（非 Python 变更）"

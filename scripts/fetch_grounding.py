@@ -43,6 +43,10 @@ SKIP_TAGS = ("script", "style", "nav", "header", "footer", "aside", "form",
 # 段落级噪声：署名、导流、版权
 NOISE = re.compile(r"发自|公众号|扫码|关注我们|责任编辑|本文来自|点击查看|"
                    r"更多精彩|原标题|上一篇|下一篇|相关阅读|免责声明")
+# 站点固定文案：抓来当「依据」比没有依据更糟（会把无关正文当事实）
+BOILERPLATE = re.compile(r"arXivLabs|arXiv is committed|cookie|Cookie|"
+                         r"subscribe|Subscribe|newsletter|Sign in|sign up|"
+                         r"Enable JavaScript|您的浏览器|版权所有|沪ICP|京ICP")
 # 这些站点压根不返回正文，抓了也是白抓
 NO_ARTICLE_HOSTS = ("twitter.com", "x.com", "youtube.com", "youtu.be",
                     "m.youtube.com", "weibo.com", "mp.weixin.qq.com")
@@ -95,7 +99,7 @@ def _paragraphs(soup):
         paras, seen, total = [], set(), 0
         for p in node.find_all("p"):
             t = _clean(p.get_text())
-            if len(t) < 20 or NOISE.search(t) or t in seen:
+            if len(t) < 20 or NOISE.search(t) or BOILERPLATE.search(t) or t in seen:
                 continue
             seen.add(t)
             paras.append(t)
