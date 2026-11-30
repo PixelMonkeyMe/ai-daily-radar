@@ -86,6 +86,8 @@ _HF_TEMPLATE = re.compile(
     r"licensed under|license|apache-?2\.0|mit\b|llama2?\b.*license|"
     r"citation|bibtex|@article|citing this model|please cite|"
     r"for more (?:information|details)|"
+    r"^(?:read our|see our|follow us|join our|get started|download the|"
+    r"check out|visit our|try it)|"
     r"许可证|版权所有|引用本文", re.I)
 _HF_META_KEYS = {
     "license", "license_name", "license_link", "base_model", "base_model_relation",
@@ -103,6 +105,9 @@ def _hf_model_id(url):
 def hf_card_clean(md, max_chars=DESC_MAX):
     """把模型卡 markdown 剥成实质文字。剥不干净就返回短文本（下游仍判薄）。"""
     t = _FRONTMATTER.sub("", md or "")
+    # 行首导航条：| [Playground](a) | [Docs](b) 真描述…（在链接转换前整段剥掉）
+    t = re.sub(r"^\s*(?:\[[^\]]*\]\([^)]*\)\s*\|\s*)+\[[^\]]*\]\([^)]*\)\s*",
+               " ", t, flags=re.M)
     t = _MD_IMAGE.sub(" ", t)          # 先去掉 badge 图片
     t = _MD_LINK.sub(r"\1", t)         # 链接只留可见文字
     t = _HTML_TAG.sub(" ", t)
@@ -120,6 +125,8 @@ def hf_card_clean(md, max_chars=DESC_MAX):
     body = clean_text(" ".join(lines))
     body = _MD_EMPHASIS.sub("", body)
     body = clean_text(_URL.sub(" ", body))   # 句内残留链接也去掉
+    # 导航条常和正文黏在一行：Playground | Demo | Discord 真正的描述…
+    body = clean_text(re.sub(r"^(?:(?:[^|。.!?\n]{1,24})\s*\|\s*){1,4}", " ", body))
     # 句子级：模板/许可证/引用套话不要
     sents = re.split(r"(?<=[。！？!?])\s+|(?<=\.)\s+", body)
     kept = [s.strip() for s in sents
@@ -156,11 +163,13 @@ def hf_card_text(url, max_chars=DESC_MAX, timeout=DESC_TIMEOUT):
                          params={"full": "true"}).json()
         cd = (d or {}).get("cardData") or {}
         for k, v in cd.items():
-            if k in _HF_META_KEYS or not isinstance(v, str) or len(v) < 30:
+            if k in _HF_META_KEYS or not isinstance(v, str):
                 continue
-            if _HF_TEMPLATE.search(v):
+            # cardData 里常见整段就是一个链接（demo/playground），不能当描述
+            v = clean_text(_URL.sub(" ", clean_text(v)))
+            if len(v) < 30 or _HF_TEMPLATE.search(v):
                 continue
-            return clean_text(v)[:max_chars]
+            return v[:max_chars]
     except Exception:
         pass
     return ""

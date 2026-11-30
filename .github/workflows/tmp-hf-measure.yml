@@ -80,10 +80,11 @@ jobs:
           sys.path.insert(0, "scripts")
           import fetch_sources as F
 
+          # 只打断「补抓」这一层，其它抓取照常（否则整个 raw 变成 0 条，测的不是这件事）
           def boom(*a, **kw):
               raise requests.exceptions.Timeout("simulated timeout")
-          requests.get = boom
-          F.enrich_thin_descriptions = F.enrich_thin_descriptions  # 保持原函数
+          F.hf_card_text = boom
+          F.article_text = boom
           F.main()
           raw = json.load(open("data/raw.json", encoding="utf-8"))
           hf = [i for i in raw["items"] if i.get("source") == "HuggingFace 热门模型"]

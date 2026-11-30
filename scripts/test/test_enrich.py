@@ -239,6 +239,35 @@ class TestHuggingFaceCard(unittest.TestCase):
         self.assertIn('Bold text', out)
 
 
+    def test_nav_bar_stuck_to_text_dropped(self):
+        card = (
+            '---' + chr(10) + 'license: apache-2.0' + chr(10) + '---' + chr(10)
+            + '[Playground](https://a) | [Tinker Cookbook](https://b) '
+            + 'Inkling 2 Mini is a general purpose multimodal model that accepts '
+            + 'text and image inputs and generates text outputs for teams.'
+            + chr(10)
+        )
+        out = F.hf_card_clean(card)
+        self.assertNotIn('Playground', out)
+        self.assertNotIn('Tinker', out)
+        self.assertTrue(out.startswith('Inkling 2 Mini is'))
+
+    def test_carddata_url_only_rejected(self):
+        import requests
+
+        class R:
+            status_code = 404
+            text = ''
+
+            def json(self):
+                return {'cardData': {'demo': 'https://app.example.com/playground/run'}}
+        orig = requests.get
+        requests.get = lambda *a, **kw: R()
+        try:
+            self.assertEqual(F.hf_card_text('https://huggingface.co/o/m', timeout=1), '')
+        finally:
+            requests.get = orig
+
     def test_cleaned_text_still_judged_thin_if_short(self):
         # 剥完只剩几十个字符也算薄（is_thin_evidence 是唯一标准）
         from summarize import is_thin_evidence
