@@ -125,7 +125,8 @@ def main():
                                    "description": desc,
                                    "source": f.get("source", "")})
                 status = r.get("status", "unchecked")
-                source = r.get("source", "") or ""
+                origin = r.get("origin") or "probe"
+                source = r.get("source", "") or "" if origin == "map" else ""
                 if status == "found":
                     note = "官方页面命中「%s」" % r.get("evidence", "")
                 elif status == "none":
@@ -151,6 +152,8 @@ def main():
         unsupported = S.unsupported_assertions(f)
         out[url] = {"level": conf, "label": CONF_LABEL[conf],
                     "status": status, "note": note, "source": source,
+                    "probe_url": (r.get("source", "") if status == "found"
+                                  and origin != "map" else ""),
                     "unverified_claim": unsupported[0][1] if unsupported else ""}
 
         if status == "found":
