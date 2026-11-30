@@ -196,8 +196,8 @@
   "source": ""
  },
  "https://deepmind.google/models/gemini/": {
-  "level": "low",
-  "label": "置信度：低 · 未核实",
+  "level": "high",
+  "label": "置信度：高 · 依据可核验",
   "status": "",
   "note": "",
   "source": ""
