@@ -327,7 +327,7 @@ def render_card(i, ai, date="", similar_dates=None, top5=False, variant="full"):
     # 依据层必须让读者看见：过薄 / 无描述两种情况用不同措辞
     if thin:
         unverified = ('<div class="unverified">来源依据过薄（仅类型标签或热度数字）'
-                      ' · 已停止编造场景与行业价值，请核对原链接</div>')
+                      ' · 未生成场景举例与行业判断，请核对原链接</div>')
     elif i.get("grounded") is False:
         unverified = '<div class="unverified">来源未提供描述 · 以下为 AI 推测，请核对原链接</div>'
     else:
