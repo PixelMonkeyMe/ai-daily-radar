@@ -151,7 +151,10 @@ def fetch_huggingface(limit=6):
                     "source": "HuggingFace 热门模型",
                     "title": m.get("id", ""),
                     "url": f"https://huggingface.co/{m.get('id','')}",
-                    "description": f"任务: {m.get('pipeline_tag') or '通用'}",
+                    # 拿不到 pipeline_tag 就留空，不要用「通用」冒充描述：
+                    # 空值会被 summarize 标成 grounded=false，可被审计；
+                    # 「通用」看起来有内容、实际零信息，会让幻觉伪装成有依据。
+                    "description": (f"任务: {m['pipeline_tag']}" if m.get("pipeline_tag") else ""),
                     "extra": f"❤ {m.get('likes', 0)} | 下载 {m.get('downloads', 0)}",
                 })
             if items:
