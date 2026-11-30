@@ -129,6 +129,15 @@ Git commit 前必须确认：
 - **PM vs 需求原话对照**：方案定型前列出用户原话、方案的映射解读、标注解读差异，交用户确认
 - 分歧不隐藏，不内部消化
 
+### 内容正确性（/verify）
+
+日报内容与事实不符、模型编造、断言错误时，走 `.claude/commands/verify.md`，不要凭印象修。
+
+**核心：判断"对不对"需要领域知识；判断"有没有资格下这个结论"不需要。**
+系统只需检查"你写了『未发布』，依据里有对应证据吗"，没有就拦——这条不依赖任何人或模型的知识储备。
+
+工具：`scripts/fetch_grounding.py`（取依据）、`scripts/audit_reports.py`（批量审计）、`data/sources/official_map.json`（厂商→官方来源）。本机连不上 HF/deepmind，核验只能在 Actions 做。
+
 ### 工程检查补充清单（2026-11-13 从 addyosmani/agent-skills 提炼）
 
 > **来源与边界**：仅**参考**其 checklist 方法论（security / accessibility / performance / doubt-driven-development），
