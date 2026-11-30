@@ -4,6 +4,7 @@ import os
 import re
 import sys
 import time
+import urllib.parse
 
 import requests
 
@@ -54,6 +55,54 @@ def is_thin_evidence(desc):
 
 # 薄依据不给「对行业有什么用」时，卡片上显示的替代文案
 THIN_INDUSTRY_NOTE = "依据不足，无法判断对本行业的价值"
+
+# ─── 否定性断言：模型拿自己的旧知识去否定来源 ────────────────────
+# 模型的训练数据一定早于今天的资讯。它却拿旧知识当尺子：「官方未发布」
+# 「2026 年时间戳异常，可信度低」。日报的价值恰恰是模型不知道的新东西，
+# 越新越会被否定——这是立场错了，不是偶发失误。
+#
+# 分两级处理：
+#   TIME_CLAIM  —— 基于训练截止的时间判断，**永远不可能对**，无条件删除
+#   DENIAL_CLAIM—— 存在性否定，先核验官方渠道；核验不到也不许下否定结论
+# 而「炒作/营销/夸大」这类判断属于观点，原文不动，只影响置信度。
+TIME_CLAIM = re.compile(
+    r"时间戳.{0,8}异常|日期.{0,8}异常|未来日期|"
+    r"发布时间.{0,12}(?:未来|异常|存疑|不实|可疑)|"
+    r"时间.{0,4}不符|时间线.{0,6}(?:异常|存疑)|"
+    r"(?:20\d\d)年.{0,8}(?:异常|存疑|不可能|未来|虚构|作假)|"
+    r"虚构时间|时间.{0,6}虚构")
+DENIAL_CLAIM = re.compile(
+    r"官方.{0,8}(?:未|没有|并未)(?:发布|宣布|确认|推出|上线)|"
+    r"尚(?:未|无).{0,4}发布|并未发布|"
+    r"并不存在|不存在(?:该|此)|查无此|"
+    r"无法证实.{0,8}存在|真实性存疑")
+SOFT_CLAIM = re.compile(r"炒作|营销|夸大|标题党|噱头|无法证实|缺乏实证|缺乏证据")
+
+# 核验：官方渠道优先，Bing 仅作补充线索（免费，无 API key）
+VERIFY_MAX_ITEMS = 5        # 每天最多核验几条，防个别日子爆量
+# 核验要联网（Bing 公开页 + 官方站点）。出问题可设 ADR_VERIFY=0 关闭，
+# 关闭后一律按「未能核实」处理——依然不会退回「未发布」式的断言。
+VERIFY_ENABLED = os.environ.get("ADR_VERIFY", "1") != "0"
+VERIFY_BUDGET = 30          # 单次核验总预算（秒）
+VERIFY_TIMEOUT = 6
+PAGE_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+           "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
+VENDOR_SOURCES = (
+    ("gemini", ("https://blog.google/technology/ai/",
+                "https://deepmind.google/discover/blog/")),
+    ("google", ("https://blog.google/technology/ai/",)),
+    ("deepmind", ("https://deepmind.google/discover/blog/",)),
+    ("openai", ("https://openai.com/news/",)),
+    ("gpt", ("https://openai.com/news/",)),
+    ("chatgpt", ("https://openai.com/news/",)),
+    ("claude", ("https://www.anthropic.com/news",)),
+    ("anthropic", ("https://www.anthropic.com/news",)),
+    ("qwen", ("https://qwen.ai/blog",)),
+    ("通义", ("https://qwen.ai/blog",)),
+    ("microsoft", ("https://blogs.microsoft.com/ai/",)),
+)
+_TOKEN_STOP = {"the", "and", "for", "with", "from", "that", "this", "new", "how",
+               "why", "what", "you", "your", "app", "api", "llm", "ai", "a", "an"}
 
 # Qwen 摘要生成提示词（不含 importance，由 Kimi 单独评分）
 QWEN_SUMMARY_PROMPT = """你是一位资深的 AI 与开源技术分析师，服务对象是一位【完全不懂编程】的用户。
@@ -276,6 +325,277 @@ def apply_thin_evidence(analyzed, thin_urls, thin_titles):
     return hit
 
 
+def _tokens(text):
+    """从标题里取可用于核验的词（只取拉丁字母开头的词，纯数字会到处误命中）"""
+    words = re.findall(r"[A-Za-z][A-Za-z0-9.+-]{2,}", text or "")
+    out, seen = [], set()
+    for w in words:
+        k = w.lower()
+        if k in _TOKEN_STOP or k in seen:
+            continue
+        seen.add(k)
+        out.append(w)
+    return out[:6]
+
+
+def _fetch_verify_page(url, timeout=VERIFY_TIMEOUT):
+    """核验用取页：只读正文纯文本，失败返回空串"""
+    try:
+        from fetch_grounding import article_text
+        return article_text(url, max_chars=4000, timeout=timeout)
+    except Exception:
+        return ""
+
+
+OFFICIAL_DOMAINS = ("blog.google", "deepmind.google", "openai.com", "anthropic.com",
+                    "qwen.ai", "ai.meta.com", "blogs.microsoft.com")
+
+
+def _queries(text):
+    """生成 1-3 个搜索查询变体。
+
+    标题里的第一个拉丁词常是人名/主语（Tibo），直接拿去搜索会被带偏；
+    所以除了全量查询，再补一个「去掉首词」和一个「最后两个词」的变体。
+    """
+    alpha = re.findall(r"[A-Za-z][A-Za-z0-9.+-]{2,}", text or "")
+    alpha = [w for w in alpha if w.lower() not in _TOKEN_STOP]
+    if not alpha:
+        return []
+    variants = [" ".join(alpha[:4])]
+    if len(alpha) >= 3:
+        variants.append(" ".join(alpha[1:4]))
+    if len(alpha) >= 2:
+        variants.append(" ".join(alpha[-2:]))
+    out = []
+    for v in variants:
+        if v and v not in out:
+            out.append(v)
+    return out[:3]
+
+
+def _page_hits(tokens, page):
+    """页面上命中的词。要求≥️2 个不同词——单词命中太容易误报。
+
+    标题只给出一个词时（如 FooBar 9000）不做核验，宁可写「未能核实」。
+    """
+    if not page:
+        return []
+    low = page.lower()
+    return [t for t in tokens if len(t) >= 3 and t.lower() in low]
+
+
+def _search_links(query, timeout=VERIFY_TIMEOUT):
+    """Bing 的 RSS 模式：返回真实结果链接（官方域名优先）。
+
+    不能拿搜索结果页当证据——它必然回显我们查的词。这里只借它「找到」页面，
+    是不是真的存在，要回到那个页面本身去核对。
+    """
+    try:
+        import feedparser
+        r = requests.get("https://www.bing.com/search",
+                         params={"format": "rss", "q": query},
+                         headers={"User-Agent": PAGE_UA}, timeout=timeout)
+        if r.status_code != 200:
+            return []
+        feed = feedparser.parse(r.content)
+    except Exception:
+        return []
+    links, seen = [], set()
+    for e in feed.entries[:8]:
+        u = e.get("link") or ""
+        if not u or u in seen:
+            continue
+        seen.add(u)
+        links.append((u, e.get("title") or ""))
+    # 官方域名排前面
+    links.sort(key=lambda ut: 0 if any(d in ut[0] for d in OFFICIAL_DOMAINS) else 1)
+    return links
+
+
+def verify_item(item, deadline=None, timeout=VERIFY_TIMEOUT):
+    """就「官方未发布」这类断言去核验。返回 {status, evidence, source}。
+
+    status: official（官方页面/官方结果标题命中）/ web（其它页面命中）/ none。
+    none 时上层必须写「未能核实」，绝不允许据此断言「不存在」。
+
+    顺序：搜索先行（RSS 约 1s，且能直接给出官方结果标题）→ 候选页 → 官方入口页。
+    官方站的索引页往往只有一句 slogan，放在最后兜底，省得白等超时。
+    """
+    title = item.get("title") or ""
+    toks = _tokens(title)
+    if not toks:
+        return {"status": "none", "evidence": "", "source": ""}
+    deadline = deadline or (time.time() + 15)
+
+    # 1) 搜索：命中官方域名的结果标题就足以说明「官方站上确有此物」
+    links = []
+    for q in _queries(title):
+        if time.time() > deadline:
+            break
+        links = _search_links(q, timeout=timeout)
+        if any(any(d in u for d in OFFICIAL_DOMAINS) for u, _ in links):
+            break
+    for url, rtitle in links[:4]:
+        official = any(d in url for d in OFFICIAL_DOMAINS)
+        title_hits = _page_hits(toks, rtitle)
+        if official and len(title_hits) >= 2:
+            return {"status": "official", "evidence": " ".join(title_hits[:2]),
+                    "source": url}
+
+    # 2) 候选页面本身
+    checked = set()
+    for url, _ in links[:3]:
+        if url in checked or time.time() > deadline:
+            continue
+        checked.add(url)
+        hits = _page_hits(toks, _fetch_verify_page(url, timeout=timeout))
+        if len(hits) >= 2:
+            official = any(d in url for d in OFFICIAL_DOMAINS)
+            return {"status": "official" if official else "web",
+                    "evidence": " ".join(hits[:2]), "source": url}
+
+    # 3) 已知厂商入口页兜底
+    low = title.lower()
+    direct = []
+    for kw, urls in VENDOR_SOURCES:
+        if kw in low:
+            direct.extend(urls)
+    for url in list(dict.fromkeys(direct))[:2]:
+        if url in checked or time.time() > deadline:
+            continue
+        hits = _page_hits(toks, _fetch_verify_page(url, timeout=timeout))
+        if len(hits) >= 2:
+            return {"status": "official", "evidence": " ".join(hits[:2]), "source": url}
+    return {"status": "none", "evidence": "", "source": ""}
+
+
+def _strip_time_claims(text):
+    """删掉「时间戳异常 / 未来日期」这类基于训练截止的判断。
+
+    先去掉含该判断的括号片段，再按分句丢，尽量保留同一句里其它信息。
+    """
+    if not text or not TIME_CLAIM.search(text):
+        return text
+    t = re.sub(r"[（(][^（）()]{0,50}(?:时间戳|未来日期|时间.{0,4}不符|日期.{0,6}异常|虚构)"
+               r"[^（）()]{0,50}[）)]", "", text)
+    if not TIME_CLAIM.search(t):
+        return re.sub(r"[（(]\s*[）)]", "", t).strip()
+    # 括号剥完仍在，就整句丢掉：半句留下常常只剩「可信度低/应忽略」这类
+    # 失去理由的结论，比丢掉更危险。
+    out, _ = _strip_sentences(t, lambda s: bool(TIME_CLAIM.search(s)))
+    return out
+
+
+# 无据否定的「尾巴」：可信度低 / 应忽略 / 不要采用
+VERDICT_CLAIM = re.compile(r"可信度低|不可信|不可靠|应(?:当)?(?:完全)?忽略|"
+                           r"不要采用|不予关注|忽略此类|无[^，。；]{0,4}参考价值|勿采信")
+
+
+def _strip_sentences(text, predicate):
+    """按句删除 predicate 命中的句子；紧跟着的「可信度低/应忽略」也一并删掉。
+
+    只删理由会留下没有依据的结论（「应完全忽略此类信息」），那比不删更危险。
+    返回（新文本, 是否删过任何句子）。
+    """
+    out, changed, drop_next = [], False, False
+    for sent in re.split(r"(?<=[。；;！!？?])", text or ""):
+        if not sent.strip():
+            continue
+        if predicate(sent):
+            changed, drop_next = True, True
+            continue
+        if drop_next and VERDICT_CLAIM.search(sent):
+            drop_next = False
+            changed = True
+            continue
+        drop_next = False
+        out.append(sent)
+    return "".join(out).strip(), changed
+
+
+def _strip_denial_sentences(text):
+    """删掉存在性否定句（官方未发布 / 不存在），返回（新文本, 是否删过）"""
+    if not text or not DENIAL_CLAIM.search(text):
+        return text, False
+    return _strip_sentences(text, lambda s: bool(DENIAL_CLAIM.search(s)))
+
+
+CLAIM_FIELDS = ("brief", "what", "capability", "assessment", "risk")
+
+
+def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
+    """生成后过一遍：删时间类判断、核验存在性否定、给每条标置信度。
+
+    置信度：依据充分且无否定断言 = high；核验到证据 = medium；
+            薄依据或核验不到 = low。
+    """
+    stats = {"time": 0, "denial": 0, "verified": 0, "unverified": 0}
+    verified_budget = cap
+    guard_deadline = time.time() + 60       # 整批核验总预算，超了就当「未能核实」
+    for a in analyzed:
+        joined = " ".join(str(a.get(k) or "") for k in CLAIM_FIELDS)
+        thin = a.get("evidence_thin") is True
+        had_time = bool(TIME_CLAIM.search(joined))
+        had_denial = bool(DENIAL_CLAIM.search(joined))
+
+        if had_time:
+            stats["time"] += 1
+            for k in CLAIM_FIELDS:
+                if a.get(k):
+                    a[k] = _strip_time_claims(a[k])
+            had_denial = bool(DENIAL_CLAIM.search(
+                " ".join(str(a.get(k) or "") for k in CLAIM_FIELDS)))
+
+        if had_denial:
+            stats["denial"] += 1
+            result = {"status": "none", "evidence": "", "source": ""}
+            if VERIFY_ENABLED and verified_budget > 0 and time.time() < guard_deadline:
+                verified_budget -= 1
+                try:
+                    result = verify_item(a)
+                except Exception:
+                    result = {"status": "none", "evidence": "", "source": ""}
+            if result["status"] == "none":
+                stats["unverified"] += 1
+            else:
+                stats["verified"] += 1
+            for k in CLAIM_FIELDS:
+                if a.get(k):
+                    a[k], _ = _strip_denial_sentences(a[k])
+            note = ("核验：官方渠道未检索到该说法，本条超出模型知识范围，未能核实。"
+                    if result["status"] == "none" else
+                    "核验：已在%s检索到相关线索（%s），原「未发布」类判断已撤回。"
+                    % ("官方页面" if result["status"] == "official" else "搜索结果",
+                       result["evidence"]))
+            a["verify_note"] = note
+            a["verify_source"] = result["source"]
+            base = str(a.get("assessment") or "").rstrip("。 ，,；;、. ")
+            a["assessment"] = (base + "。" + note) if base else note
+
+        # 只删不补等于「沉默」：描述类字段删空时，用来源原文兜一句
+        for k in ("brief", "what", "capability"):
+            if str(a.get(k) or "").strip():
+                continue
+            src = str(a.get("description") or "").strip()
+            if src:
+                a[k] = src.split("。")[0][:80]
+        # 评估被删空时给一句如实的交代
+        if not str(a.get("assessment") or "").strip():
+            a["assessment"] = ("原评估含基于模型旧知识的时间判断，已移除；"
+                               "本条不作额外判断。")
+        else:
+            a["assessment"] = re.sub(r"[；;，,、]\s*$", "。",
+                                     str(a["assessment"]).strip())
+        verified = str(a.get("verify_note", "")).startswith("核验：已在")
+        if thin or (had_denial and not verified):
+            a["confidence"] = "low"
+        elif had_time or had_denial:
+            a["confidence"] = "medium"
+        else:
+            a["confidence"] = "high"
+    return stats
+
+
 def _merge_in_input_order(items, results):
     """按输入清单顺序还原 LLM 结果（分批 + 分组调用会打乱顺序）。"""
     pool = {}
@@ -388,12 +708,23 @@ def main():
         suf_items = [it for it in items if not is_thin_evidence(it.get("description"))]
 
         def _enforce(an):
-            """物理约束：对薄依据条目清空行业价值/能力并删场景句（两条生成路径共用）"""
+            """物理约束：薄依据清空行业价值/能力；否定性断言先核验再处置。
+
+            两条生成路径（Qwen / Kimi 兜底）共用，避免只堵一边。
+            """
             if not an:
                 return
             n = apply_thin_evidence(an, thin_urls, thin_titles)
             if n:
                 print(f"  依据过薄 {n} 条：已清空行业价值/能力，并删除场景举例")
+            try:
+                st = apply_claim_guards(an)
+                if st["time"] or st["denial"]:
+                    print(f"  否定断言：时间类 {st['time']} 条已删除；"
+                          f"存在性否定 {st['denial']} 条"
+                          f"（核验到 {st['verified']} / 未核实 {st['unverified']}）")
+            except Exception as e:
+                print("  否定断言检查失败（不阻塞出报）:", e)
 
         if has_qwen:
             # Step 1: Qwen 生成摘要字段（不含 importance）

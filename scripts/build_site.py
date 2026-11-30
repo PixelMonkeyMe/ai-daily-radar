@@ -24,6 +24,13 @@ if _SCRIPTS_DIR not in sys.path:
     sys.path.insert(0, _SCRIPTS_DIR)
 from summarize import THIN_INDUSTRY_NOTE  # noqa: E402
 
+# 置信度文案：只说「我们查到了什么」，不给判断加戏
+CONF_TEXT = {
+    "high": "置信度：高 · 依据可核验",
+    "medium": "置信度：中 · 已核验来源",
+    "low": "置信度：低 · 未能核实",
+}
+
 
 def _read_favjs_version():
     """从 docs/fav-core.js 读取 APP_VERSION 作为唯一版本来源（消除双写）"""
@@ -261,17 +268,22 @@ def similar_badge(dates):
     return f'<div class="similar">此前曾在 {date_links} 出现</div>'
 
 
+def _txt(s):
+    """正文类文本的转义：顺手清掉彩色 emoji（DESIGN.md 硬规则）"""
+    return esc(_COLOR_EMOJI.sub("", str(s or "")))
+
+
 def fav_btn(i, date, brief):
     """Phase 3.3c: 收藏按钮传递完整 AI 分析数据"""
     return (f'<button class="fav-btn" title="收藏" '
             f'data-t="{esc(i.get("title"))}" data-u="{esc(i.get("url"))}" '
             f'data-s="{esc(i.get("source"))}" data-d="{esc(date)}" '
-            f'data-b="{esc(brief)}" '
-            f'data-what="{esc(i.get("what", ""))}" '
-            f'data-industry-use="{esc(i.get("industry_use", ""))}" '
-            f'data-capability="{esc(i.get("capability", ""))}" '
-            f'data-assessment="{esc(i.get("assessment", ""))}" '
-            f'data-risk="{esc(i.get("risk", ""))}" '
+            f'data-b="{_txt(brief)}" '
+            f'data-what="{_txt(i.get("what", ""))}" '
+            f'data-industry-use="{_txt(i.get("industry_use", ""))}" '
+            f'data-capability="{_txt(i.get("capability", ""))}" '
+            f'data-assessment="{_txt(i.get("assessment", ""))}" '
+            f'data-risk="{_txt(i.get("risk", ""))}" '
             f'data-importance="{esc(i.get("importance", 3))}">☆</button>')
 
 
@@ -322,8 +334,11 @@ def render_card(i, ai, date="", similar_dates=None, top5=False, variant="full"):
         if key == "industry_use" and thin:
             val = THIN_INDUSTRY_NOTE
         if val:
-            rows.append(f'<dt>{label}</dt><dd>{esc(val)}</dd>')
+            rows.append(f'<dt>{label}</dt><dd>{_txt(val)}</dd>')
     detail = "".join(rows)
+    # 置信度：细线 + 小字，不新增颜色（DESIGN.md 方向 A）
+    conf = CONF_TEXT.get(str(i.get("confidence") or ""), "")
+    conf_html = f'<div class="conf">{esc(conf)}</div>' if conf else ""
     # 依据层必须让读者看见：过薄 / 无描述两种情况用不同措辞
     if thin:
         unverified = ('<div class="unverified">来源依据过薄（仅类型标签或热度数字）'
@@ -333,8 +348,8 @@ def render_card(i, ai, date="", similar_dates=None, top5=False, variant="full"):
     else:
         unverified = ""
     return (f"<div class='card'>{head}"
-            f'<p class="brief">{esc(brief)}</p>'
-            f"{unverified}"
+            f'<p class="brief">{_txt(brief)}</p>'
+            f"{unverified}{conf_html}"
             f'<details><summary>展开完整分析</summary>'
             f'{similar_badge(similar_dates)}<dl>{detail}</dl></details></div>')
 
