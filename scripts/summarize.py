@@ -573,13 +573,13 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
 
         if had_denial:
             stats["denial"] += 1
-            result = {"status": "none", "evidence": "", "source": ""}
+            result = {"status": "unchecked", "evidence": "", "source": ""}
             if VERIFY_ENABLED and verified_budget > 0 and time.time() < guard_deadline:
                 verified_budget -= 1
                 try:
                     result = verify_item(a)
                 except Exception:
-                    result = {"status": "none", "evidence": "", "source": ""}
+                    result = {"status": "unchecked", "evidence": "", "source": ""}
             status = result.get("status", "unmapped")
             if status == "found":
                 stats["verified"] += 1
@@ -589,11 +589,14 @@ def apply_claim_guards(analyzed, cap=VERIFY_MAX_ITEMS):
             else:
                 stats["unverified"] += 1
                 if status == "none":
-                    note = ("核验：已查 %s 个官方页面，未找到相关页面——"
-                            "找不到只能说明没找到，不能据此认定未发布。"
+                    note = ("核验：已查 %s 个官方页面，未找到相关页面（未能核实）；"
+                            "本条超出模型知识范围，找不到只能说明没找到，不能据此认定未发布。"
                             % (result.get("checked") or 1))
+                elif status == "unchecked":
+                    note = ("核验：取页失败，未能核实；本条超出模型知识范围，"
+                            "不能据此认定未发布。")
                 else:
-                    note = ("核验：该厂商未收录于官方来源表，未核验；"
+                    note = ("核验：该厂商未收录于官方来源表，未能核实；"
                             "本条超出模型知识范围。")
             for k in CLAIM_FIELDS:
                 if a.get(k):

@@ -57,3 +57,26 @@ jobs:
               frag = re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", body2[max(0,m2.start()-110):m2.end()+110])).strip()
               print("  …%s…" % html.unescape(frag)[:200])
           EOF
+
+      - name: 11-29 报告前后对照
+        run: |
+          python - <<'EOF'
+          import sys, json, copy, time
+          sys.path.insert(0, "scripts")
+          import summarize as S
+
+          d = json.load(open("data/reports/2026-11-29.json", encoding="utf-8"))
+          work = copy.deepcopy(d["items"])
+          t0 = time.time()
+          st = S.apply_claim_guards(work)
+          print("统计:", st, "耗时 %.1fs" % (time.time() - t0))
+          print("置信度:", {c: sum(1 for i in work if i.get("confidence") == c)
+                            for c in ("high", "medium", "low")})
+          for b, a in zip(d["items"], work):
+              if b.get("assessment") != a.get("assessment"):
+                  print("─" * 90)
+                  print("【%s】%s -> %s" % (b.get("source"), b.get("title", "")[:44],
+                                           a.get("confidence")))
+                  print("  前:", (b.get("assessment") or "")[:120])
+                  print("  后:", (a.get("assessment") or "")[:120])
+          EOF

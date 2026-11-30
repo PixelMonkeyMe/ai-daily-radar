@@ -112,15 +112,14 @@ class TestVerifiedPath(unittest.TestCase):
 
     def test_verified_denial_becomes_medium(self):
         S.verify_item = lambda i, deadline=None: {
-            "status": "official", "evidence": "Gemini Neon",
+            "status": "found", "evidence": "gemini 4 neon",
             "source": "https://deepmind.google/models/model-cards/gemini-4-neon/"}
         it = item(assessment="Gemini官方未发布‘Neon’版本。")
         S.apply_claim_guards([it])
         self.assertEqual(it["confidence"], "medium")
-        self.assertIn("已", it["assessment"])
-        self.assertIn("撤回", it["assessment"])
-        # 提示语里会复述「原未发布判断已撤回」，这是有意为之
-        self.assertIn("撤回", it["assessment"])
+        self.assertIn("官方已发布", it["assessment"])
+        self.assertIn("deepmind.google", it["assessment"])
+        self.assertNotIn("官方未发布", it["assessment"])
 
     def test_verifier_crash_degrades_safely(self):
         def boom(i, deadline=None):
@@ -131,30 +130,61 @@ class TestVerifiedPath(unittest.TestCase):
         self.assertEqual(it["confidence"], "low")
         self.assertIn("未能核实", it["assessment"])
 
+    def test_not_found_never_says_not_released(self):
+        S.verify_item = lambda i, deadline=None: {
+            "status": "none", "evidence": "", "source": "", "checked": 3}
+        it = item(assessment="Gemini官方未发布‘Neon’版本。")
+        S.apply_claim_guards([it])
+        text = it["assessment"]
+        self.assertIn("未找到相关页面", text)
+        self.assertIn("不能据此认定未发布", text)
+        self.assertNotIn("官方未发布", text)
+        self.assertEqual(it["confidence"], "low")
 
-class TestVerificationRules(unittest.TestCase):
-    def test_no_pure_number_tokens(self):
-        self.assertNotIn("4", S._tokens("Gemini 4 Neon"))
-        self.assertIn("Neon", S._tokens("Gemini 4 Neon"))
 
-    def test_requires_two_token_hit(self):
-        # 单词命中太容易误报（tibo.cc、foobar2000.org 都是这么撞上的）
-        self.assertLess(len(S._page_hits(["Tibo"], "TIBO · Codex 重置动态")), 2)
-        self.assertEqual(len(S._page_hits(["Gemini", "Neon"],
-                                          "Gemini 4 Neon - Model Card")), 2)
+class TestOfficialMap(unittest.TestCase):
+    """厂商 → 官方来源：映射表驱动，不走开放式搜索"""
 
-    def test_query_variants_skip_leading_person_name(self):
-        qs = S._queries("谷歌Tibo亲授Gemini 4 Neon内部打开方式")
-        self.assertTrue(any("Gemini" in q and "Tibo" not in q for q in qs))
+    def test_map_loads(self):
+        m = S._official_map()
+        self.assertGreaterEqual(len(m), 8)
+        self.assertIn("google", m)
+        self.assertTrue(any("{slug}" in s["url"]
+                            for s in m["google"]["sources"]))
 
-    def test_network_failure_returns_none(self):
-        orig = S._fetch_verify_page
-        S._fetch_verify_page = lambda u, timeout=8: ""
+    def test_detect_vendor(self):
+        self.assertEqual(S._detect_vendor({"title": "谷歌 Gemini 4 Neon"})[0], "google")
+        self.assertEqual(S._detect_vendor({"title": "Claude Opus 5.5"})[0], "anthropic")
+        self.assertIsNone(S._detect_vendor({"title": "某小厂发布 FooBar"})[0])
+
+    def test_entity_phrases_are_contiguous(self):
+        p = S._entity_phrases("谷歌Tibo亲授Gemini 4 Neon内部打开方式")
+        self.assertIn("gemini 4 neon", p)
+        self.assertNotIn("tibo neon", p)      # 不相邻的两个词不能拼在一起
+
+    def test_phrase_match_requires_contiguity(self):
+        # 索引页里 Gemini 和 Quantum 各自出现，不能算找到「Gemini 9 Quantum」
+        page = "<html>Gemini models. Quantum computing at Google.</html>"
+        self.assertEqual(S._page_match(page, ["gemini 9 quantum"]), "")
+        page2 = "<html>Gemini 4 Neon - Model Card</html>"
+        self.assertEqual(S._page_match(page2, ["gemini 4 neon"]), "gemini 4 neon")
+
+    def test_slug_match(self):
+        page = '<a href="/models/model-cards/gemini-4-neon/">x</a>'
+        self.assertEqual(S._page_match(page, [], ["gemini-4-neon"]), "gemini-4-neon")
+
+    def test_unmapped_vendor(self):
+        r = S.verify_item({"title": "某小厂发布 FooBar 9000 超导芯片"})
+        self.assertEqual(r["status"], "unmapped")
+
+    def test_fetch_failure_gives_none(self):
+        orig = S._fetch_raw
+        S._fetch_raw = lambda url, timeout=8: (0, "")
         try:
-            r = S.verify_item({"title": "Foo Bar Baz"}, deadline=0)
+            r = S.verify_item({"title": "Gemini 4 Neon"}, deadline=0)
             self.assertEqual(r["status"], "none")
         finally:
-            S._fetch_verify_page = orig
+            S._fetch_raw = orig
 
 
 if __name__ == "__main__":
