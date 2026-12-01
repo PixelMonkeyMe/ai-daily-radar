@@ -16,3 +16,4 @@ date	runner	model	tokens_in	tokens_out	cache_read	cost_usd	notes
 2026-12-01	gh-actions-daily	qwen-plus	444	152	0	0.0001	summarize:qwen
 2026-12-01	gh-actions-daily	kimi-k2.6	3590	1714	0	0.0064	summarize:kimi
 2026-12-01	gh-actions-daily	kimi-k2.6	2180	543	0	0.0027	summarize:kimi
+2026-12-01	gh-actions-digest	kimi-k2.6	3019	1007	0	0.0043	digest:trend-analysis
