@@ -1,0 +1,117 @@
+name: 日报哨兵
+
+# 只干一件事：发现「今天的日报没有生成」。
+# 独立于 daily.yml —— daily 挂了哨兵还在，才叫哨兵。
+
+on:
+  schedule:
+    - cron: "0 2 * * *"     # UTC 02:00 = 北京 10:00，比 daily.yml(UTC 00:00) 晚两小时
+  workflow_dispatch:
+    inputs:
+      simulate_date:
+        description: "模拟日期（YYYY-MM-DD，仅测试用）"
+        required: false
+        default: ""
+      dry_run:
+        description: "只判断不触发（true/false）"
+        required: false
+        default: "false"
+      target_workflow:
+        description: "被触发的工作流（仅测试用，留空= daily.yml）"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+  issues: write
+  actions: write
+
+jobs:
+  sentinel:
+    runs-on: ubuntu-latest
+    env:
+      TZ: Asia/Shanghai
+      # 仅测试用：默认触发真正的日报工作流
+      TARGET_OVERRIDE: ${{ inputs.target_workflow }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 收集事实
+        id: facts
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          DATE="${{ inputs.simulate_date }}"
+          if [ -z "$DATE" ]; then DATE=$(TZ=Asia/Shanghai date +%F); fi
+          echo "date=$DATE" >> "$GITHUB_OUTPUT"
+
+          if [ -f "data/reports/$DATE.json" ]; then
+            echo "report_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "report_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+          # 今天的 daily 运行记录（原始 UTC 时间，交给判断脚本换算北京日期）
+          gh run list --workflow=daily.yml --limit 60             --json status,conclusion,createdAt > /tmp/runs.json || echo '[]' > /tmp/runs.json
+
+          # 今天是否已经开过哨兵 Issue（一天最多一次）
+          CNT=$(gh issue list --state all --limit 50 --search "in:title 日报未生成：$DATE" \
+                --json number --jq 'length' 2>/dev/null || echo 0)
+          if [ "${CNT:-0}" -gt 0 ]; then
+            echo "issue_exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "issue_exists=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: 判断
+        id: decide
+        run: |
+          set -uo pipefail
+          python scripts/sentinel_check.py \
+            --date "${{ steps.facts.outputs.date }}" \
+            --report-exists "${{ steps.facts.outputs.report_exists }}" \
+            --issue-exists "${{ steps.facts.outputs.issue_exists }}" \
+            --runs-file /tmp/runs.json > /tmp/decision.txt
+          cat /tmp/decision.txt
+          grep '^ACTION=' /tmp/decision.txt | cut -d= -f2 >> "$GITHUB_OUTPUT"
+
+      - name: 触发日报
+        if: steps.decide.outputs.ACTION == 'trigger' && inputs.dry_run != 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          TARGET="${TARGET_OVERRIDE:-daily.yml}"
+          echo "触发 $TARGET"
+          gh workflow run "$TARGET" || echo "触发失败（见下方 Issue）"
+
+      - name: 开 Issue
+        if: steps.decide.outputs.ACTION == 'trigger' || steps.decide.outputs.ACTION == 'issue_no_retry'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -uo pipefail
+          {
+            echo "**日期（北京时区）**：${{ steps.facts.outputs.date }}"
+            echo
+            echo "- \`data/reports/${{ steps.facts.outputs.date }}.json\`：${{ steps.facts.outputs.report_exists }}"
+            echo "- 今天已有哨兵 Issue：${{ steps.facts.outputs.issue_exists }}"
+            echo "- 今天的 daily 运行记录："
+            echo '```'
+            cat /tmp/runs.json
+            echo '```'
+            echo "- 判定：\`${{ steps.decide.outputs.ACTION }}\`"
+            echo
+            if [ "${{ steps.decide.outputs.ACTION }}" = "trigger" ]; then
+              echo "已自动触发 \`${TARGET_OVERRIDE:-daily.yml}\`。若几分钟后仍无报告，请手动重跑并检查 Actions 日志。"
+            else
+              echo "**没有自动重跑**（已经跑过就不重试，避免循环）。请手动判断是否重跑："
+              echo '```'
+              echo "gh workflow run daily.yml"
+              echo '```'
+            fi
+          } > /tmp/body.md
+          gh issue create \
+            --title "日报未生成：${{ steps.facts.outputs.date }}" \
+            --body-file /tmp/body.md || echo "Issue 已存在或无权限"
