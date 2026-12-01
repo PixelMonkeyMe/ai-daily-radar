@@ -1,8 +1,0 @@
-name: 临时·哨兵触发器校验
-on: { workflow_dispatch: }
-permissions: { contents: read }
-jobs:
-  canary:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "canary fired at $(date -u +%FT%TZ)"
