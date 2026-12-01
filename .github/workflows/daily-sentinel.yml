@@ -74,7 +74,8 @@ jobs:
             --issue-exists "${{ steps.facts.outputs.issue_exists }}" \
             --runs-file /tmp/runs.json > /tmp/decision.txt
           cat /tmp/decision.txt
-          grep '^ACTION=' /tmp/decision.txt | cut -d= -f2 >> "$GITHUB_OUTPUT"
+          ACTION=$(grep '^ACTION=' /tmp/decision.txt | cut -d= -f2)
+          echo "ACTION=$ACTION" >> "$GITHUB_OUTPUT"
 
       - name: 触发日报
         if: steps.decide.outputs.ACTION == 'trigger' && inputs.dry_run != 'true'
