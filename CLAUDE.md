@@ -1,6 +1,6 @@
 # AI 日报雷达 - Claude Code 项目规则（核心索引版）
 
-> **规则版本**：2026-11-29（A1 分层瘦身：细则原文移入 `docs/rules/`，本文件只留身份、铁律、指路表）
+> **规则版本**：2026-12-01（A1 分层瘦身 2026-11-29 → A2 会话轮转纪律 2026-12-01；细则在 `docs/rules/`，本文件只留身份、铁律、指路表）
 > **通用规则来源**：`~/.claude/workflow-template.md`（v1.0）。**项目架构细节**：`.claude/workspace/ARCHITECTURE.md`（本地，不入库）。**视觉规范**：`DESIGN.md`。
 > **项目身份**：每天汇聚 GitHub 趋势 / HN AI 热帖 / HF 热门模型 / 国内 AI 新闻 → Python 脚本生成静态站（GitHub Pages）+ Supabase（收藏/持久化）+ 邮件推送。日报生产 100% 在 GitHub Actions（Qwen/Kimi 外部 API，不耗本会话 token）。本文件只放执行规则；细则按需读 `docs/rules/`。
 
@@ -15,6 +15,7 @@
 | 涉及用户输入 / 数据存储 / 外链 / 无障碍 / 性能 / 安全 | `docs/rules/03-checklists.md`（DOUBT / ocr 自查 / 安全 / WCAG / CWV / 可迁移性） |
 | 用 agent-browser 做 QA 实测 | `docs/rules/04-agent-browser.md`（能力边界、强制场景、红线） |
 | 用户负面反馈入账 / 复盘归因 / RSI 预算与审批档 | `docs/rules/07-rsi.md` |
+| 接新任务前 / 会话变长时 | `docs/rules/08-session-rotation.md`（上下文≳40% 换会话 + 换前落 docs/handoff/ 交接）|
 | 历史 PRD / 归档 | `docs/archive/`、`.claude/workspace/` |
 
 ## ⚡ 铁律（每次必守，细则见指路表）
