@@ -15,6 +15,10 @@ on:
         required: false
         default: "7"
 
+concurrency:
+  group: audit-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   issues: write

@@ -9,6 +9,10 @@ name: RSI 预筛
 on:
   workflow_dispatch:
 
+concurrency:
+  group: rsi-triage-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
   issues: write

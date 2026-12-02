@@ -19,6 +19,10 @@ on:
         description: "结束日期（仅 custom 必填，格式 2026-09-21）"
         required: false
 
+concurrency:
+  group: digest-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 

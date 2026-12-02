@@ -3,6 +3,10 @@ name: Phase 0 - Qwen vs Kimi Compare
 on:
   workflow_dispatch:
 
+concurrency:
+  group: phase0-compare-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   compare:
     runs-on: ubuntu-latest

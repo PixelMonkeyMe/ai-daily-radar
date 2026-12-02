@@ -11,6 +11,10 @@ on:
         required: false
         default: "60"
 
+concurrency:
+  group: fav-claims-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: write
   issues: write

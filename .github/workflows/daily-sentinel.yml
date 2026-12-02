@@ -21,6 +21,10 @@ on:
         required: false
         default: ""
 
+concurrency:
+  group: daily-sentinel-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: read
   issues: write

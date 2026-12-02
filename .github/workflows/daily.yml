@@ -7,6 +7,10 @@ on:
     - cron: "0 0 * * *"
   workflow_dispatch:   # 允许手动点按钮随时运行
 
+concurrency:
+  group: daily-${{ github.ref }}
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
