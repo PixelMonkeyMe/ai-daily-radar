@@ -15,7 +15,10 @@ OUT_DIR = os.path.join(BASE, "data", "reports")
 # Kimi 配置（仅用于 importance 评分）
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 KIMI_API_KEY = os.environ.get("MOONSHOT_API_KEY", "").strip()
-KIMI_MODEL = os.environ.get("KIMI_MODEL", "kimi-k2.6")
+# 2026-12-03 迁移（Kimi model_retirement：K2 系列 2026-12 月底全部下线，含 k2.6/k2.7-code）。
+# K3.1 Pro 始终开启思考模式，旧参数 thinking:{type:disabled} 不再可用，改用 reasoning_effort。
+# 回滚方式：把默认值改回 "kimi-k2.6" 并恢复 thinking 参数，或设 KIMI_MODEL=kimi-k2.6。
+KIMI_MODEL = os.environ.get("KIMI_MODEL", "kimi-k3.1-pro")
 KIMI_API_URL = "https://api.moonshot.cn/v1/chat/completions"
 
 # Qwen 配置（用于摘要生成）
@@ -956,7 +959,7 @@ def call_kimi_score(items, date_str="", retries=2):
     """Kimi 只做 importance 评分"""
     payload = {
         "model": KIMI_MODEL,
-        "thinking": {"type": "disabled"},
+        "reasoning_effort": "low",
         "messages": [
             {"role": "system", "content": _with_date(KIMI_SCORE_PROMPT, date_str)},
             {"role": "user", "content": "请评分以下资讯：\n" + json.dumps(items, ensure_ascii=False)},
@@ -969,7 +972,7 @@ def call_kimi_synthesis(items, date_str, retries=2):
     """Kimi 生成今日总结（日报合成）"""
     payload = {
         "model": KIMI_MODEL,
-        "thinking": {"type": "disabled"},
+        "reasoning_effort": "low",
         "messages": [
             {"role": "user", "content":
                 SYNTHESIS_PROMPT.format(date=date_str, count=len(items))
@@ -1012,7 +1015,7 @@ def _call_kimi_full(items, date_str="", retries=2):
     """Kimi 全量解读（仅 fallback，无 Qwen 时使用）"""
     payload = {
         "model": KIMI_MODEL,
-        "thinking": {"type": "disabled"},
+        "reasoning_effort": "low",
         "messages": [
             {"role": "system", "content": _with_date(_KIMI_FULL_PROMPT, date_str)},
             {"role": "user", "content": "请解读以下资讯：\n" + json.dumps(items, ensure_ascii=False)},

@@ -22,7 +22,10 @@ OUT_DIR = os.path.join(BASE, "data", "digests")
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 API_KEY = os.environ.get("MOONSHOT_API_KEY", "").strip()
-MODEL = os.environ.get("KIMI_MODEL", "kimi-k2.6")
+# 2026-12-03 迁移（Kimi model_retirement：K2 系列 2026-12 月底全部下线）。
+# K3.1 Pro 始终开启思考模式，旧 thinking 参数不再可用，改用 reasoning_effort。
+# 回滚方式：改回 "kimi-k2.6" + thinking 参数，或设 KIMI_MODEL=kimi-k2.6。
+MODEL = os.environ.get("KIMI_MODEL", "kimi-k3.1-pro")
 API_URL = "https://api.moonshot.cn/v1/chat/completions"
 
 DIGEST_PROMPT = """你是一位资深的 AI 与开源技术分析师，服务对象是一位【完全不懂编程】的用户。
@@ -115,7 +118,7 @@ def call_kimi(prompt):
             r = requests.post(API_URL, timeout=300,
                               headers={"Authorization": f"Bearer {API_KEY}"},
                               json={"model": MODEL,
-                                    "thinking": {"type": "disabled"},
+                                    "reasoning_effort": "low",
                                     "messages": [{"role": "user", "content": prompt}]})
             r.raise_for_status()
             data = r.json()
