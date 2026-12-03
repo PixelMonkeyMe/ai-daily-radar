@@ -20,7 +20,9 @@ KIMI_API_URL = "https://api.moonshot.cn/v1/chat/completions"
 
 # Qwen 配置（用于摘要生成）
 QWEN_API_KEY = os.environ.get("QWEN_API_KEY", "").strip()
-QWEN_MODEL = os.environ.get("QWEN_MODEL", "qwen-plus")
+# 2026-12-03 迁移：qwen-plus 在阿里云百炼老旧模型名单（公告 118917，2027-03-01 全地域下线），
+# 官方替代 qwen3.7-plus。回滚方式：改回 "qwen-plus" 或在 Actions 里设 QWEN_MODEL=qwen-plus。
+QWEN_MODEL = os.environ.get("QWEN_MODEL", "qwen3.7-plus")
 QWEN_API_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 
 # Token 计数

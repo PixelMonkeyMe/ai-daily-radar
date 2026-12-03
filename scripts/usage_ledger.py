@@ -9,7 +9,7 @@
 
 用法：
     from usage_ledger import log_usage
-    log_usage("qwen-plus", 1234, 567, runner="gh-actions-daily", notes="summarize")
+    log_usage("qwen3.7-plus", 1234, 567, runner="gh-actions-daily", notes="summarize")
 """
 import csv
 import json
@@ -24,6 +24,8 @@ COLUMNS = ["date", "runner", "model", "tokens_in", "tokens_out",
 # 2026-11-29 按公开定价粗估，待与账单对账后回填真实值
 PRICES = {
     "qwen-plus": (0.10, 0.20),
+    # 2026-12-03 迁移（阿里云公告 118917）：qwen3.7-plus 暂按 qwen-plus 同档粗估，待对账回填
+    "qwen3.7-plus": (0.10, 0.20),
     "kimi-k2.6": (0.60, 2.50),
 }
 
