@@ -1,0 +1,101 @@
+name: 临时·模型 A/B
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  ab:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -r requirements.txt
+      - name: A/B
+        env:
+          QWEN_API_KEY: ${{ secrets.QWEN_API_KEY }}
+          MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+        run: |
+          python - <<'EOF'
+          import json, os, sys, tempfile, copy
+          sys.path.insert(0, "scripts")
+          import summarize as S
+
+          SRC = json.load(open("data/reports/2026-12-01.json", encoding="utf-8"))
+          raw_items = [{"title": i["title"], "url": i["url"], "source": i["source"],
+                        "description": i.get("description", ""), "extra": i.get("extra", "")}
+                       for i in SRC["items"]]
+          print("样本：%d 条（来自 2026-12-01）" % len(raw_items))
+
+          PRICE = {  # 人民币 / 百万 token（用户给的官方价）
+              "qwen3.7-plus": (1.6, 6.4), "qwen3.8-flash": (0.8, 2.7),
+              "kimi-k3.1-pro": (7.8, 52.0),
+          }
+
+          def run(name, qwen_model, provider):
+              tmp = tempfile.mkdtemp()
+              raw_path = os.path.join(tmp, "raw.json")
+              json.dump({"fetched_at": "2026-12-01 08:00 (北京时间)", "items": raw_items},
+                        open(raw_path, "w", encoding="utf-8"), ensure_ascii=False)
+              # 基线快照：在守卫动手前抓一份原文，用来判断模型「自己」犯不犯错
+              pre = {}
+              orig_guard = S.apply_claim_guards
+              def spy(items, cap=S.VERIFY_MAX_ITEMS):
+                  for it in items:
+                      txt = " ".join(str(it.get(k) or "") for k in
+                                     ("brief","what","industry_use","capability","assessment","risk"))
+                      pre.setdefault("date_claim", 0)
+                      pre["date_claim"] += 1 if S.TIME_CLAIM.search(txt) else 0
+                      pre["denial"] = pre.get("denial", 0) + (1 if S.DENIAL_CLAIM.search(txt) else 0)
+                  return orig_guard(items, cap)
+              S.apply_claim_guards = spy
+              orig = (S.RAW, S.OUT_DIR, S.QWEN_MODEL, S.KIMI_MODEL, S.LLM_PROVIDER,
+                      S.DEEPSEEK_API_KEY, S.KIMI_API_KEY)
+              S.RAW, S.OUT_DIR = raw_path, os.path.join(tmp, "reports")
+              S.QWEN_MODEL = qwen_model
+              S.LLM_PROVIDER = provider
+              S.DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "")
+              S.KIMI_API_KEY = os.environ.get("MOONSHOT_API_KEY", "")
+              try:
+                  S.main()
+              finally:
+                  (S.RAW, S.OUT_DIR, S.QWEN_MODEL, S.KIMI_MODEL, S.LLM_PROVIDER,
+                   S.DEEPSEEK_API_KEY, S.KIMI_API_KEY) = orig
+                  S.apply_claim_guards = orig_guard
+              rep = json.load(open(os.path.join(S.OUT_DIR, "2026-12-01.json"), encoding="utf-8"))
+              items = rep["items"]
+              conf = {k: sum(1 for i in items if i.get("confidence") == k)
+                      for k in ("high", "medium", "low")}
+              u = rep.get("llm_usage") or {}
+              cost = 0.0
+              for c in u.get("calls", []):
+                  p = PRICE.get(c["model"])
+                  if p:
+                      cost += (c["in"] + c["reasoning"]) * p[0] / 1e6 + c["out"] * p[1] / 1e6
+              return {"name": name, "n": len(items), "conf": conf,
+                      "date_claim": pre.get("date_claim", 0), "denial": pre.get("denial", 0),
+                      "leftover": sum(1 for i in items if i.get("claim_unverified")),
+                      "industry": sum(1 for i in items if i.get("industry_unsourced")),
+                      "usage": u.get("totals", {}), "cost": cost,
+                      "calls": [{"role": c["role"], "model": c["model"],
+                                 "in": c["in"], "out": c["out"],
+                                 "reasoning": c["reasoning"]} for c in u.get("calls", [])]}
+
+          old = run("旧：qwen3.7-plus + kimi-k3.1-pro", "qwen3.7-plus", "kimi")
+          new = run("新：qwen3.8-flash + deepseek-flash", "qwen3.8-flash", "deepseek")
+
+          print("\n=== A/B 结果 ===")
+          for r in (old, new):
+              print("\n%s" % r["name"])
+              print("  条目 %d | 置信度 high/medium/low = %d/%d/%d" %
+                    (r["n"], r["conf"]["high"], r["conf"]["medium"], r["conf"]["low"]))
+              print("  守卫前（模型自己写的）：时间断言 %d 条 / 否定断言 %d 条" %
+                    (r["date_claim"], r["denial"]))
+              print("  守卫后残留未核验 %d 条 | 行业外推拦截 %d 条" % (r["leftover"], r["industry"]))
+              print("  token: in=%s out=%s reasoning=%s calls=%s" %
+                    (r["usage"].get("in"), r["usage"].get("out"),
+                     r["usage"].get("reasoning"), r["usage"].get("calls")))
+              print("  估算花费（已定价模型）：¥%.3f" % r["cost"])
+              for c in r["calls"]:
+                  print("    - %-9s %-16s in=%-6d out=%-6d reasoning=%d" %
+                        (c["role"], c["model"], c["in"], c["out"], c["reasoning"]))
+          EOF

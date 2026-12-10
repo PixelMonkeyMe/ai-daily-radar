@@ -23,13 +23,69 @@ KIMI_API_URL = "https://api.moonshot.cn/v1/chat/completions"
 
 # Qwen 配置（用于摘要生成）
 QWEN_API_KEY = os.environ.get("QWEN_API_KEY", "").strip()
-# 2026-12-03 迁移：qwen-plus 在阿里云百炼老旧模型名单（公告 118917，2027-03-01 全地域下线），
-# 官方替代 qwen3.7-plus。回滚方式：改回 "qwen-plus" 或在 Actions 里设 QWEN_MODEL=qwen-plus。
-QWEN_MODEL = os.environ.get("QWEN_MODEL", "qwen3.7-plus")
+# 2026-12-10 降本迁移：qwen3.7-plus（¥1.6/¥6.4 每百万）→ qwen3.8-flash（¥0.8/¥2.7）。
+# 回滚：设 QWEN_MODEL=qwen3.7-plus，或把默认值改回去。
+QWEN_MODEL = os.environ.get("QWEN_MODEL", "qwen3.8-flash")
 QWEN_API_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
 
-# Token 计数
-_token_log = {"kimi_prompt": 0, "kimi_completion": 0, "qwen_prompt": 0, "qwen_completion": 0}
+# DeepSeek 配置（用于评分 / 总览综合 / 全量兜底，替换 Kimi）
+DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash")
+DEEPSEEK_API_URL = os.environ.get(
+    "DEEPSEEK_API_URL", "https://api.deepseek.com/v1/chat/completions")
+
+# 评分器选谁：显式 LLM_PROVIDER 优先；否则有 DeepSeek 用 DeepSeek，再否则 Kimi。
+# 一键回滚：设 LLM_PROVIDER=kimi（或去掉 DEEPSEEK_API_KEY）。
+LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "").strip().lower()
+
+
+def scorer_config():
+    """返回当前评分器配置 dict；都没有则 None。"""
+    p = LLM_PROVIDER
+    if p not in ("kimi", "deepseek"):
+        p = "deepseek" if DEEPSEEK_API_KEY else ("kimi" if KIMI_API_KEY else "")
+    if p == "deepseek":
+        return {"provider": "deepseek", "label": "deepseek", "model": DEEPSEEK_MODEL,
+                "url": DEEPSEEK_API_URL, "key": DEEPSEEK_API_KEY, "extra": {}}
+    if p == "kimi":
+        # K3.1 始终思考，不再传 thinking 参数
+        return {"provider": "kimi", "label": "kimi", "model": KIMI_MODEL,
+                "url": KIMI_API_URL, "key": KIMI_API_KEY, "extra": {}}
+    return None
+
+# ─── 用量记账 ────────────────────────────────────────────────
+# 旧实现只累加两个计数器，而且日志在「总览综合」之前打印 → 综合那一次调用永远不计数。
+# 现在改成逐次调用落账（含 reasoning / cached），最后汇总进报告的 llm_usage 字段。
+_CALLS = []          # [{role, model, in, out, reasoning, cached}]
+
+
+def _record_call(role, payload, usage):
+    """记一次调用的用量。字段缺失一律记 0，不让记账本身抛错。"""
+    det_out = usage.get("completion_tokens_details") or {}
+    det_in = usage.get("prompt_tokens_details") or {}
+    _CALLS.append({
+        "role": role,
+        "model": payload.get("model", "") or role,
+        "in": int(usage.get("prompt_tokens") or 0),
+        "out": int(usage.get("completion_tokens") or 0),
+        "reasoning": int(det_out.get("reasoning_tokens") or 0),
+        "cached": int(det_in.get("cached_tokens") or 0),
+    })
+
+
+def usage_summary():
+    """按角色汇总，供日志与报告使用"""
+    by_role = {}
+    for c in _CALLS:
+        r = by_role.setdefault(c["role"], {"calls": 0, "in": 0, "out": 0,
+                                           "reasoning": 0, "cached": 0})
+        r["calls"] += 1
+        for k in ("in", "out", "reasoning", "cached"):
+            r[k] += c[k]
+    totals = {"calls": len(_CALLS)}
+    for k in ("in", "out", "reasoning", "cached"):
+        totals[k] = sum(c[k] for c in _CALLS)
+    return {"calls": _CALLS, "by_role": by_role, "totals": totals}
 
 # ─── 依据厚薄：物理约束，不靠 prompt 劝说 ────────────────────────
 # 来源只给「零领域信息」的描述时（空 / 只剩 pipeline 标签 / 只剩热度数字），
@@ -195,13 +251,6 @@ def _post_json(api_url, api_key, payload, label="api"):
             r.raise_for_status()
             data = r.json()
             usage = data.get("usage", {})
-            # Token 计数
-            if "kimi" in label:
-                _token_log["kimi_prompt"] += usage.get("prompt_tokens", 0)
-                _token_log["kimi_completion"] += usage.get("completion_tokens", 0)
-            else:
-                _token_log["qwen_prompt"] += usage.get("prompt_tokens", 0)
-                _token_log["qwen_completion"] += usage.get("completion_tokens", 0)
             # 机读账本（docs/usage.tsv）：计量失败不影响日报生成
             try:
                 from usage_ledger import log_usage
@@ -212,6 +261,7 @@ def _post_json(api_url, api_key, payload, label="api"):
                           notes=f"summarize:{label}")
             except Exception as _le:
                 print(f"[usage_ledger] 跳过: {_le}")
+            _record_call(label, payload, usage)
             content = data["choices"][0]["message"]["content"].strip()
             if content.startswith("```"):
                 content = content.split("\n", 1)[1].rsplit("```", 1)[0]
@@ -955,34 +1005,39 @@ def _merge_in_input_order(items, results):
     return ordered + left if ordered else results
 
 
-def call_kimi_score(items, date_str="", retries=2):
-    """Kimi 只做 importance 评分"""
-    payload = {
-        "model": KIMI_MODEL,
-        "reasoning_effort": "low",
-        "messages": [
-            {"role": "system", "content": _with_date(KIMI_SCORE_PROMPT, date_str)},
-            {"role": "user", "content": "请评分以下资讯：\n" + json.dumps(items, ensure_ascii=False)},
-        ],
-    }
-    return _post_json(KIMI_API_URL, KIMI_API_KEY, payload, label="kimi")
+def _scorer_payload(cfg, system, user):
+    """按 provider 拼 payload：Kimi 支持 reasoning_effort，DeepSeek 不带未知字段。"""
+    payload = {"model": cfg["model"],
+               "messages": [{"role": "system", "content": system},
+                            {"role": "user", "content": user}]}
+    if cfg["provider"] == "kimi":
+        payload["reasoning_effort"] = "low"
+    return payload
 
 
-def call_kimi_synthesis(items, date_str, retries=2):
-    """Kimi 生成今日总结（日报合成）"""
-    payload = {
-        "model": KIMI_MODEL,
-        "reasoning_effort": "low",
-        "messages": [
-            {"role": "user", "content":
-                SYNTHESIS_PROMPT.format(date=date_str, count=len(items))
-                + "\n\n【今日资讯清单】\n" + json.dumps(items, ensure_ascii=False)},
-        ],
-    }
-    return _post_json(KIMI_API_URL, KIMI_API_KEY, payload, label="kimi")
+def call_scorer_score(items, date_str="", retries=2):
+    """importance 评分（DeepSeek 或 Kimi，由 scorer_config() 决定）"""
+    cfg = scorer_config()
+    if not cfg:
+        return None
+    payload = _scorer_payload(cfg, _with_date(KIMI_SCORE_PROMPT, date_str),
+                              "请评分以下资讯：\n" + json.dumps(items, ensure_ascii=False))
+    return _post_json(cfg["url"], cfg["key"], payload, label=cfg["label"])
 
 
-# 旧 SYSTEM_PROMPT 用于 Kimi 全量解读 fallback（无 Qwen 时）
+def call_scorer_synthesis(items, date_str, retries=2):
+    """今日总结（DeepSeek 或 Kimi）"""
+    cfg = scorer_config()
+    if not cfg:
+        return None
+    payload = {"model": cfg["model"],
+               "messages": [{"role": "user", "content":
+                             SYNTHESIS_PROMPT.format(date=date_str, count=len(items))
+                             + "\n\n【今日资讯清单】\n"
+                             + json.dumps(items, ensure_ascii=False)}]}
+    if cfg["provider"] == "kimi":
+        payload["reasoning_effort"] = "low"
+    return _post_json(cfg["url"], cfg["key"], payload, label=cfg["label"])
 _KIMI_FULL_PROMPT = """你是一位资深的 AI 与开源技术分析师，服务对象是一位【完全不懂编程】的用户。
 
 【用户背景】
@@ -1011,24 +1066,23 @@ _KIMI_FULL_PROMPT = """你是一位资深的 AI 与开源技术分析师，服�
 - 评估要有依据，不确定就说不确定"""
 
 
-def _call_kimi_full(items, date_str="", retries=2):
-    """Kimi 全量解读（仅 fallback，无 Qwen 时使用）"""
-    payload = {
-        "model": KIMI_MODEL,
-        "reasoning_effort": "low",
-        "messages": [
-            {"role": "system", "content": _with_date(_KIMI_FULL_PROMPT, date_str)},
-            {"role": "user", "content": "请解读以下资讯：\n" + json.dumps(items, ensure_ascii=False)},
-        ],
-    }
-    return _post_json(KIMI_API_URL, KIMI_API_KEY, payload, label="kimi")
+def _call_scorer_full(items, date_str="", retries=2):
+    """全量解读（仅 fallback：没有 Qwen 时）"""
+    cfg = scorer_config()
+    if not cfg:
+        return None
+    payload = _scorer_payload(cfg, _with_date(_KIMI_FULL_PROMPT, date_str),
+                              "请解读以下资讯：\n" + json.dumps(items, ensure_ascii=False))
+    return _post_json(cfg["url"], cfg["key"], payload, label=cfg["label"])
 
 
 def main():
     has_qwen = bool(QWEN_API_KEY)
-    has_kimi = bool(KIMI_API_KEY)
+    SCORER = scorer_config()
+    has_scorer = SCORER is not None
 
-    if not has_qwen and not has_kimi:
+    llm_usage = None
+    if not has_qwen and not has_scorer:
         print("未设置 QWEN_API_KEY 和 MOONSHOT_API_KEY，跳过 AI 解读，生成纯榜单报告")
         analyzed = None
         summary = None
@@ -1102,7 +1156,7 @@ def main():
             else:
                 analyzed = None
 
-        if has_kimi and analyzed:
+        if has_scorer and analyzed:
             # Step 2: Kimi 评分 importance + maturity
             print("Step 2: Kimi 评分 importance + maturity...")
             score_items = [{"title": a["title"], "url": a.get("url", ""),
@@ -1110,7 +1164,7 @@ def main():
                             "brief": a.get("brief", ""),
                             "what": a.get("what", "")}
                            for a in analyzed]
-            scores = call_kimi_score(score_items, date_str)
+            scores = call_scorer_score(score_items, date_str)
             if scores:
                 # 双层对齐：url 精确匹配优先，title 兜底（防 LLM 改写标题导致错配）
                 score_by_url = {s.get("url", ""): s for s in scores if s.get("url")}
@@ -1126,13 +1180,13 @@ def main():
                 for a in analyzed:
                     a.setdefault("importance", 3)
                     a.setdefault("maturity", "B")
-        elif has_kimi and not analyzed:
+        elif has_scorer and not analyzed:
             # 无 Qwen 时，Kimi 做全量解读（兼容旧逻辑）
             print("Step 1 (fallback): Kimi 全量解读...")
             chunk = 18
             kimi_results = []
             for i in range(0, len(items), chunk):
-                part = _call_kimi_full(items[i:i + chunk], date_str)
+                part = _call_scorer_full(items[i:i + chunk], date_str)
                 if part:
                     kimi_results.extend(part)
                 else:
@@ -1140,20 +1194,25 @@ def main():
             analyzed = kimi_results if kimi_results else None
             _enforce(analyzed)
 
-        # Token 日志
-        total = _token_log["kimi_prompt"] + _token_log["kimi_completion"] + \
-                _token_log["qwen_prompt"] + _token_log["qwen_completion"]
-        print(f"Token 统计: Kimi(in={_token_log['kimi_prompt']},out={_token_log['kimi_completion']}) "
-              f"Qwen(in={_token_log['qwen_prompt']},out={_token_log['qwen_completion']}) "
-              f"总计={total}")
 
         if analyzed:
             brief_items = [{"title": a.get("title"), "source": a.get("source"),
                             "brief": a.get("brief", ""), "importance": a.get("importance", 3)}
                            for a in analyzed]
-            summary = call_kimi_synthesis(brief_items, raw["fetched_at"][:10])
+            summary = call_scorer_synthesis(brief_items, raw["fetched_at"][:10])
         else:
             summary = None
+
+        # 用量日志必须在「综合」之后：它才是最大的一笔调用
+        u = usage_summary()
+        for role, st in sorted(u["by_role"].items()):
+            print("用量 %-8s calls=%d in=%d out=%d reasoning=%d cached=%d"
+                  % (role, st["calls"], st["in"], st["out"],
+                     st["reasoning"], st["cached"]))
+        print("用量合计 calls=%d in=%d out=%d reasoning=%d"
+              % (u["totals"]["calls"], u["totals"]["in"],
+                 u["totals"]["out"], u["totals"]["reasoning"]))
+        llm_usage = u
 
     raw = json.load(open(RAW, encoding="utf-8"))
     date_str = raw["fetched_at"][:10]
@@ -1162,7 +1221,7 @@ def main():
     # pipeline 版本标记：用于 Phase 3 就绪度检测区分不同评分架构的数据
     if has_qwen and analyzed:
         pipeline_ver = "split"      # 方案C: Qwen摘要 + Kimi评分
-    elif has_kimi and analyzed:
+    elif has_scorer and analyzed:
         pipeline_ver = "kimi_full"  # 旧架构: Kimi 全量解读
     else:
         pipeline_ver = "none"       # 无 AI
@@ -1184,7 +1243,8 @@ def main():
                 a["evidence_thin"] = True
         report = {"date": date_str, "fetched_at": raw["fetched_at"],
                   "ai_enabled": True, "pipeline": pipeline_ver,
-                  "summary": summary, "items": analyzed}
+                  "summary": summary, "items": analyzed,
+                  "llm_usage": llm_usage}
     else:
         report = {"date": date_str, "fetched_at": raw["fetched_at"],
                   "ai_enabled": False, "pipeline": pipeline_ver,

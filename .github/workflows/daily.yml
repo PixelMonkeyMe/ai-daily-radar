@@ -34,6 +34,9 @@ jobs:
         env:
           MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
           QWEN_API_KEY: ${{ secrets.QWEN_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
+          # 回滚开关：设 LLM_PROVIDER=kimi 即切回 Kimi；不设则优先用 DeepSeek
+          # LLM_PROVIDER: kimi
         run: python scripts/summarize.py
 
       - name: 生成网页（含故事分组 + Top5 补全 + SQLite 持久化）

@@ -256,17 +256,18 @@ class TestDateContext(unittest.TestCase):
 
     def _captured(self, fn, **kw):
         got = {}
-        orig = S._post_json
+        orig = (S._post_json, S.DEEPSEEK_API_KEY, S.LLM_PROVIDER)
         S._post_json = lambda u, k, payload, label="api": got.setdefault("p", payload)
+        S.DEEPSEEK_API_KEY, S.LLM_PROVIDER = "test", "deepseek"
         try:
             fn([{"title": "t", "url": "u"}], **kw)
         finally:
-            S._post_json = orig
+            S._post_json, S.DEEPSEEK_API_KEY, S.LLM_PROVIDER = orig
         return got["p"]["messages"][0]["content"]
 
     def test_every_call_injects_date(self):
         for fn in (S.call_qwen_summary, S.call_qwen_summary_thin,
-                   S.call_kimi_score, S._call_kimi_full):
+                   S.call_scorer_score, S._call_scorer_full):
             sysmsg = self._captured(fn, date_str="2026-11-30")
             self.assertIn("当前日期：2026-11-30", sysmsg, fn.__name__)
 
