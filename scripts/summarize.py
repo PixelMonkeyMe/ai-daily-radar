@@ -1082,6 +1082,7 @@ def main():
     has_scorer = SCORER is not None
 
     llm_usage = None
+    _CALLS.clear()          # 同一进程可能多次调用 main（A/B、测试），每次从零计
     if not has_qwen and not has_scorer:
         print("未设置 QWEN_API_KEY 和 MOONSHOT_API_KEY，跳过 AI 解读，生成纯榜单报告")
         analyzed = None
@@ -1158,7 +1159,8 @@ def main():
 
         if has_scorer and analyzed:
             # Step 2: Kimi 评分 importance + maturity
-            print("Step 2: Kimi 评分 importance + maturity...")
+            print("Step 2: %s 评分 importance + maturity..."
+                  % (SCORER or {}).get("provider", "kimi"))
             score_items = [{"title": a["title"], "url": a.get("url", ""),
                             "source": a.get("source", ""),
                             "brief": a.get("brief", ""),

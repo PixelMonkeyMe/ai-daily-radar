@@ -55,13 +55,14 @@ jobs:
               S.LLM_PROVIDER = provider
               S.DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "")
               S.KIMI_API_KEY = os.environ.get("MOONSHOT_API_KEY", "")
+              out_dir = S.OUT_DIR
               try:
                   S.main()
               finally:
                   (S.RAW, S.OUT_DIR, S.QWEN_MODEL, S.KIMI_MODEL, S.LLM_PROVIDER,
                    S.DEEPSEEK_API_KEY, S.KIMI_API_KEY) = orig
                   S.apply_claim_guards = orig_guard
-              rep = json.load(open(os.path.join(S.OUT_DIR, "2026-12-01.json"), encoding="utf-8"))
+              rep = json.load(open(os.path.join(out_dir, "2026-12-01.json"), encoding="utf-8"))
               items = rep["items"]
               conf = {k: sum(1 for i in items if i.get("confidence") == k)
                       for k in ("high", "medium", "low")}
