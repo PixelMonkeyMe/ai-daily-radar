@@ -30,6 +30,7 @@
 8. **RSI 强制入账**：用户任何负面反馈，当轮写入 memory feedback，不得攒批（→ `docs/rules/07`）
 9. **安全**：无硬编码密钥、service key 永不进前端、权限校验在 RLS 服务端（清单 → `docs/rules/03`）
 10. **内容正确性**：日报事实类改动走 verify（`scripts/fetch_grounding.py` / `audit_reports.py`，核验只能在 Actions）（→ `docs/rules/02`）
+11. **LLM 成本口径**：`qwen3.8-flash`（解读）+ `deepseek-flash`（评分/总览/兜底）；DeepSeek 只用 chat/completions，**不用** Search/Fetch/OCR（单独计费）；cron 08:00 北京属空闲价；核算用 `scripts/cost_report.py`
 
 ## 核心原则
 
