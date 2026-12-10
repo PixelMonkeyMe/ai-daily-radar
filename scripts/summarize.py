@@ -30,6 +30,11 @@ QWEN_API_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completio
 
 # DeepSeek 配置（用于评分 / 总览综合 / 全量兜底，替换 Kimi）
 DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+# DeepSeek 计费范围（2026-12 核对）：只调用 chat/completions，请求体仅 model + messages，
+#   **不使用** Search API(¥5/千次)、Fetch API(¥5/千次)、文件解析/OCR(¥1.5/千页)。
+#   本项目的抓取（量子位正文、HF 模型卡、GitHub API）全部走自己的 urllib，不产生 DS 费用。
+#   因此成本只有三项：输入 token + 输出 token + reasoning token（按输出价）。
+#   若将来引入 DS 的联网/搜索工具，务必同时更新成本核算与 scripts/cost_report.py。
 DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash")
 DEEPSEEK_API_URL = os.environ.get(
     "DEEPSEEK_API_URL", "https://api.deepseek.com/v1/chat/completions")

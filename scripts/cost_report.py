@@ -9,7 +9,9 @@ PRICE = {  # 元 / 百万 token（未确认的留 None，只统计不折算）
     "qwen3.7-plus":   {"in": 1.6, "out": 6.4,  "reasoning": 6.4},
     "qwen3.8-flash":  {"in": 0.8, "out": 2.7,  "reasoning": 2.7},
     "kimi-k3.1-pro":  {"in": None, "out": None, "reasoning": None},
-    "deepseek-flash": {"in": None, "out": None, "reasoning": None},
+    # DeepSeek Flash 官网价：输入(未命中) 空闲1/高峰2，输出 空闲4/高峰8，缓存命中 空闲0.02/高峰0.04
+    # 日报 cron = 00:00 UTC = 北京 08:00，落在空闲时段内 → 按空闲计价
+    "deepseek-flash": {"in": 1.0, "out": 4.0, "reasoning": 4.0, "cached": 0.02},
 }
 
 
@@ -30,7 +32,7 @@ def main():
                 m = r.get("model", "?")
                 p = PRICE.get(m, {})
                 cost = 0.0
-                for k, w in (("in", 1e-6), ("out", 1e-6), ("reasoning", 1e-6)):
+                for k, w in (("in", 1e-6), ("out", 1e-6), ("reasoning", 1e-6), ("cached", 1e-6)):
                     v = r.get(k) or 0
                     if p.get(k) is None:
                         if v:
