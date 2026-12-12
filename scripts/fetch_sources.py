@@ -41,6 +41,13 @@ except Exception:  # pragma: no cover
 
 BASE = os.path.join(os.path.dirname(__file__), "..")
 HEADERS = {"User-Agent": "ai-daily-radar/1.0 (personal news bot)"}
+
+# GitHub API 匿名只有 10 次/分钟，抓「新星项目」很容易被打穿（2026-12-12 就因此整栏 0 条）。
+# 带上 token 后是 30 次/分钟；Actions 里由 daily.yml 注入 GITHUB_TOKEN。
+GH_TOKEN = (os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN") or "").strip()
+
+# 已知抓不到的来源：Reddit 一律 403（见 fetch_reddit 注释），不算异常，不告警。
+EXPECTED_EMPTY_SOURCES = {"Reddit ML"}
 OUT = os.path.join(BASE, "data", "raw.json")
 
 AI_KEYWORDS = re.compile(
@@ -188,7 +195,11 @@ def hf_card_text(url, max_chars=DESC_MAX, timeout=DESC_TIMEOUT):
 
 
 def get(url, **kw):
-    r = requests.get(url, headers=HEADERS, timeout=30, **kw)
+    headers = dict(HEADERS)
+    # 只给 GitHub API 带凭证，不要把 token 发给其它站点
+    if GH_TOKEN and url.startswith("https://api.github.com"):
+        headers["Authorization"] = "Bearer " + GH_TOKEN
+    r = requests.get(url, headers=headers, timeout=30, **kw)
     r.raise_for_status()
     return r
 
@@ -479,6 +490,7 @@ def fetch_cn_news(limit=12):
 def main():
     all_items = []
     sources_status = {}
+    warnings = []
 
     for name, fn in [
         ("GitHub 趋势榜", fetch_github_trending),
@@ -494,6 +506,12 @@ def main():
         all_items.extend(items)
         print(f"  {name}: {len(items)} 条")
 
+        # 「整栏 0 条」是最容易被漏掉的降级：管线照样成功、邮件照发，只是少了一栏。
+        if not items and name not in EXPECTED_EMPTY_SOURCES:
+            msg = f"{name} 抓到 0 条 —— 不是当天没内容，多半是抓取失败或被限流"
+            warnings.append(msg)
+            print(f"::warning::{msg}")   # 在 Actions 运行摘要里高亮
+
     # 摘要过薄的补一次正文当 description（失败一律保留原摘要，见函数内约定）
     try:
         enrich_thin_descriptions(all_items)
@@ -504,10 +522,15 @@ def main():
         "fetched_at": datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M (北京时间)"),
         "items": all_items,
         "sources_status": sources_status,
+        "warnings": warnings,
     }
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(report, f, ensure_ascii=False, indent=2)
+    if warnings:
+        print("⚠️ 本次抓取有降级（日报会缺内容，但流程不算失败）：")
+        for w in warnings:
+            print("   -", w)
     print(f"OK: {len(all_items)} items -> {OUT}")
 
 

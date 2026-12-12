@@ -28,6 +28,10 @@ jobs:
         run: pip install -r requirements.txt
 
       - name: 抓取信息源
+        env:
+          # 抓「GitHub 新星项目」走搜索 API，匿名只给 10 次/分钟，
+          # 2026-12-12 因此整栏 0 条。带上 token 提到 30 次/分钟。
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/fetch_sources.py
 
       - name: AI 解读（Qwen 摘要 + Kimi 评分）
