@@ -6,18 +6,18 @@
     {
       "date": "2026-12-13",
       "pipeline": "split",
-      "items": 33,
-      "scored_items": 30,
-      "thin_items": 3,
+      "items": 32,
+      "scored_items": 28,
+      "thin_items": 4,
       "complete_rate": 1.0,
       "importance_dist": {
         "1": 11,
         "2": 11,
-        "3": 10,
-        "4": 1,
+        "3": 8,
+        "4": 2,
         "5": 0
       },
-      "mid_range_rate": 0.667,
+      "mid_range_rate": 0.656,
       "avg_importance": 2.03
     },
     {
@@ -175,7 +175,7 @@
     }
   ],
   "avg_complete_rate": 1.0,
-  "avg_mid_range_rate": 0.64,
+  "avg_mid_range_rate": 0.639,
   "skipped": {
     "no_pipeline_field": 0,
     "old_pipeline": 0,
@@ -187,5 +187,5 @@
     "mid_range_rate": 0.6,
     "min_days": 3
   },
-  "checked_at": "2026-12-12T22:44:36.719382"
+  "checked_at": "2026-12-13T13:02:14.303246"
 }
