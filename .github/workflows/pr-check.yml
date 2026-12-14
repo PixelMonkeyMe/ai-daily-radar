@@ -1,6 +1,11 @@
-name: PR Check
+name: CI 检查
 
+# 2026-12-13 之前只在 pull_request 触发，而这个项目一直是直接推 main，
+# 于是 scripts/test.sh 里那 43 项检查（含 113 个单测、视觉结构断言）一次都没在 CI 跑过。
+# 现在推送 main 也跑——测试存在不等于测试生效。
 on:
+  push:
+    branches: [main]
   pull_request:
     branches: [main]
 
