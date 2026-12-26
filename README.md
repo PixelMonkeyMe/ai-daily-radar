@@ -135,7 +135,7 @@ Git commit 前必须确认：
 ## 🔧 **技术栈**
 
 - **数据抓取**：Python 脚本（scripts/fetch_sources.py）
-- **AI 处理**：Qwen 摘要 + Kimi 评分（scripts/summarize.py）
+- **AI 处理**：DeepSeek Flash
 - **网站构建**：Python 静态站点生成（scripts/build_site.py）
 - **数据库**：Supabase（PostgreSQL + 身份认证）
 - **部署**：GitHub Pages + GitHub Actions

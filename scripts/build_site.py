@@ -87,7 +87,7 @@ PAGE = """<!DOCTYPE html>
 </div></header>
 <div class="wrap">
 {body}
-<footer>由 GitHub Actions 自动生成 · 解读由 Kimi 提供 · 仅供个人学习参考</footer>
+<footer>由 GitHub Actions 自动生成 · 当前解读模型为 DeepSeek Flash · 仅供个人学习参考</footer>
 </div>
 <div class="adr-modal-overlay" id="adr-login-modal">
   <div class="adr-modal" style="position:relative">
@@ -513,7 +513,10 @@ def build_daily():
     issue_index = []
     for rep in reports:
         d = rep["date"]
-        issue_index.append({"date": d, "count": len(rep["items"])})
+        issue_index.append({
+            "date": d, "count": len(rep["items"]),
+            "fetchedAt": rep["fetched_at"], "aiEnabled": bool(rep.get("ai_enabled")),
+        })
         if d == latest["date"]:
             continue  # 最新期不产片段（见上）
         parts = []
@@ -544,7 +547,7 @@ def build_daily():
     # 时段分析器 HTML
     range_analyzer = '''<div class="range-analyzer">
   <h3>时段 AI 分析</h3>
-  <p class="hint">选择日期范围，AI 将分析该时段的所有内容并生成总结报告</p>
+  <p class="hint">选择日期范围，AI 按重要性选取最多 100 条资讯并生成总结报告</p>
   <div class="range-quick-btns">
     <button class="range-quick-btn" data-range="week" onclick="adrSetQuickRange('week')">本周</button>
     <button class="range-quick-btn" data-range="halfmonth" onclick="adrSetQuickRange('halfmonth')">半月</button>
@@ -647,7 +650,7 @@ def render_digest(d):
 <dt>下期观察点</dt><dd>{esc(a.get("outlook"))}</dd>
 </dl></div>""")
     else:
-        parts.append('<div class="card"><p>本汇总为统计版（未配置 Kimi 密钥或调用失败），'
+        parts.append('<div class="card"><p>本汇总为统计版（未生成 AI 分析），'
                      '只有条目清单，没有 AI 分析。</p></div>')
 
     lines = "".join(render_card(i, d.get("ai_enabled"), i.get("date", ""), variant="compact") for i in d["items"])
@@ -720,7 +723,7 @@ def build_favorites():
   <label>日期 <input type="date" id="fav-date" onchange="adrFilterDate()"></label>
   <label>从 <input type="date" id="fav-date-from" onchange="adrFilterDate()"></label>
   <label>到 <input type="date" id="fav-date-to" onchange="adrFilterDate()"></label>
-  <button class="fav-date-reset" onclick="adrResetDate()">重置筛选</button>
+  <button class="fav-date-reset" onclick="adrResetDate()">清除日期筛选</button>
 </div>
 <div class="tags" id="fav-count"></div>
 <div id="fav-categories" style="margin:10px 0"></div>

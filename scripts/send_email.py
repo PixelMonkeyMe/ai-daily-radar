@@ -153,7 +153,8 @@ def main():
         print("没有找到日报数据，跳过邮件推送")
         return
     report = json.load(open(files[0], encoding="utf-8"))
-    send_email(report)
+    if not send_email(report):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

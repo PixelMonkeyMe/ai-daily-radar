@@ -105,6 +105,7 @@
     try {
       var res = await fetch(EDGE_FUNCTION_URL, {
         method: "POST",
+        signal: AbortSignal.timeout(65000),
         headers: {
           "Content-Type": "application/json",
           "Authorization": "Bearer " + ADR.supabaseKey
@@ -112,12 +113,13 @@
         body: JSON.stringify({ start_date: startDate, end_date: endDate })
       });
 
-      var data = await res.json();
+      var data = await res.json().catch(function () { return null; });
+      if (!data) {
+        setResultText("var(--accent)", "分析服务暂时不可用，请稍后重试");
+        return;
+      }
 
-      if (btn) { btn.disabled = false; btn.textContent = "开始 AI 分析"; }
-      _setQuickBtnsDisabled(false);
-
-      if (!data.success) {
+      if (!res.ok || !data.success) {
         setResultText("var(--accent)", "分析失败：" + (data.error || "未知错误"));
         return;
       }
@@ -140,6 +142,13 @@
         titleEl.textContent = " " + startDate + " 至 " + endDate + " AI 分析报告";
         card.appendChild(titleEl);
 
+        if (typeof data.analyzed_count === "number") {
+          var coverage = document.createElement("p");
+          coverage.textContent = "纳入 " + data.analyzed_count + " 条资讯" +
+            (data.truncated ? "，其余条目未纳入" : "");
+          card.appendChild(coverage);
+        }
+
         if (data.cached) {
           var cachedEl = document.createElement("p");
           cachedEl.style.cssText = "color:var(--muted);font-size:12px";
@@ -157,9 +166,10 @@
       }
 
     } catch (e) {
+      setResultText("var(--accent)", "无法连接分析服务，请检查网络后重试");
+    } finally {
       if (btn) { btn.disabled = false; btn.textContent = "开始 AI 分析"; }
       _setQuickBtnsDisabled(false);
-      setResultText("var(--accent)", "请求失败：" + (e && e.message ? e.message : "未知错误"));
     }
   };
 

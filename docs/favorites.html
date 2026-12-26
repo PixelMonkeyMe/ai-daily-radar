@@ -31,13 +31,13 @@
   <label>日期 <input type="date" id="fav-date" onchange="adrFilterDate()"></label>
   <label>从 <input type="date" id="fav-date-from" onchange="adrFilterDate()"></label>
   <label>到 <input type="date" id="fav-date-to" onchange="adrFilterDate()"></label>
-  <button class="fav-date-reset" onclick="adrResetDate()">重置筛选</button>
+  <button class="fav-date-reset" onclick="adrResetDate()">清除日期筛选</button>
 </div>
 <div class="tags" id="fav-count"></div>
 <div id="fav-categories" style="margin:10px 0"></div>
 </div>
 <div id="fav-list"></div><div class="share-bar"><button class="action-btn" type="button" onclick="adrPrint('favorites')"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4.5 6V2.5h7V6"/><rect x="2" y="6" width="12" height="5.5" rx="1"/><path d="M4.5 9.5h7v4h-7z"/></svg>打印 / 存为 PDF</button></div>
-<footer>由 GitHub Actions 自动生成 · 解读由 Kimi 提供 · 仅供个人学习参考</footer>
+<footer>由 GitHub Actions 自动生成 · 当前解读模型为 DeepSeek Flash · 仅供个人学习参考</footer>
 </div>
 <div class="adr-modal-overlay" id="adr-login-modal">
   <div class="adr-modal" style="position:relative">
@@ -74,7 +74,7 @@
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="fav-core.js?v=3.3d-19"></script><script src="fav-page.js?v=3.3d-19"></script><script src="back-to-top.js?v=3.3d-19"></script>
+<script src="fav-core.js?v=3.3d-20"></script><script src="fav-page.js?v=3.3d-20"></script><script src="back-to-top.js?v=3.3d-20"></script>
 <!-- 打印 / 复制链接：交给浏览器自带的打印引擎完成，不再引入任何 PDF 渲染库
      （旧的截图式导出会产出 264MB 且无超链接）。只有需要按钮的页面传脚本，其余传空串。 -->
 <script src="print.js"></script>

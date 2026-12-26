@@ -22,9 +22,9 @@ def _fake_llm(per_item):
         # 系统提示词现在会追加【当前时间】块，用 startswith 匹配
         if system.startswith(S.THIN_SUMMARY_PROMPT):
             return [per_item["thin"]]
-        if system.startswith(S.QWEN_SUMMARY_PROMPT):
+        if system.startswith(S.SUMMARY_PROMPT):
             return [per_item["full"]]
-        if system.startswith(S.KIMI_SCORE_PROMPT):
+        if system.startswith(S.SCORE_PROMPT):
             user = msgs[-1]["content"]
             out = []
             for key in ("full", "thin"):
@@ -49,17 +49,17 @@ class RegressionBase(unittest.TestCase):
             json.dump({"fetched_at": "2026-11-30 08:00 (北京时间)",
                        "items": raw_items}, f, ensure_ascii=False)
 
-        orig = (S.RAW, S.OUT_DIR, S._post_json, S.QWEN_API_KEY, S.KIMI_API_KEY,
+        orig = (S.RAW, S.OUT_DIR, S._post_json, S.DEEPSEEK_API_KEY,
                 S.verify_item)
         S.RAW, S.OUT_DIR = raw_path, out_dir
         S._post_json = _fake_llm(outputs)
-        S.QWEN_API_KEY = S.KIMI_API_KEY = "test-key"
+        S.DEEPSEEK_API_KEY = "test-key"
         S.verify_item = verify or (lambda i, deadline=None: {
             "status": "none", "evidence": "", "source": "", "checked": 1})
         try:
             S.main()
         finally:
-            (S.RAW, S.OUT_DIR, S._post_json, S.QWEN_API_KEY, S.KIMI_API_KEY,
+            (S.RAW, S.OUT_DIR, S._post_json, S.DEEPSEEK_API_KEY,
              S.verify_item) = orig
         with open(os.path.join(out_dir, "2026-11-30.json"), encoding="utf-8") as f:
             return json.load(f)

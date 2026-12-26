@@ -67,10 +67,10 @@ class TestSufficientPayloadUnchanged(unittest.TestCase):
                   "source": "GitHub 趋势榜",
                   "description": "An agentic skills framework & software development methodology that works.",
                   "extra": "Shell | 1,234"}]
-        payload = self.capture(summarize.call_qwen_summary, items)
+        payload = self.capture(summarize.call_summary, items)
         # 提示词主体与改造前同一个常量，一个字符都没改；后面只追加日期块
         system = payload["messages"][0]["content"]
-        self.assertTrue(system.startswith(summarize.QWEN_SUMMARY_PROMPT))
+        self.assertTrue(system.startswith(summarize.SUMMARY_PROMPT))
         self.assertIn("当前日期", system)
         # 用户消息：仍是「请解读以下资讯：\n + 原始 JSON」
         self.assertEqual(payload["messages"][1]["content"],
@@ -80,7 +80,7 @@ class TestSufficientPayloadUnchanged(unittest.TestCase):
 
     def test_legacy_prompt_still_asks_industry_use(self):
         # 充分依据条目仍然要求行业价值字段（没被顺手删掉）
-        self.assertIn("industry_use", summarize.QWEN_SUMMARY_PROMPT)
+        self.assertIn("industry_use", summarize.SUMMARY_PROMPT)
 
 
 class TestThinPrompt(unittest.TestCase):
@@ -181,14 +181,14 @@ class TestEndToEndMain(unittest.TestCase):
                      "industry_use": "可用于施工成本管控",
                      "capability": "上传图纸后自动解析",
                      "assessment": "属于基础模型。", "risk": "适合用在工地巡检场景。"}]
-        if system.startswith(summarize.QWEN_SUMMARY_PROMPT):
+        if system.startswith(summarize.SUMMARY_PROMPT):
             return [{"title": "obra/superpowers", "url": "https://github.com/o/s",
                      "source": "GitHub 趋势榜", "brief": "AI 编程技能框架",
                      "what": "一个面向 AI 编程助手的技能框架。",
                      "industry_use": "与交通行业无直接关联。",
                      "capability": "帮开发者组织复杂任务。",
                      "assessment": "社区活跃。", "risk": "生态尚早。"}]
-        if system.startswith(summarize.KIMI_SCORE_PROMPT):
+        if system.startswith(summarize.SCORE_PROMPT):
             return [{"title": "SulphurAI/Sulphur-3", "url": "https://huggingface.co/a/s3",
                      "importance": 2, "maturity": "B"},
                     {"title": "obra/superpowers", "url": "https://github.com/o/s",
@@ -217,15 +217,15 @@ class TestEndToEndMain(unittest.TestCase):
             json.dump(raw, f, ensure_ascii=False)
 
         orig = (summarize.RAW, summarize.OUT_DIR, summarize._post_json,
-                summarize.QWEN_API_KEY, summarize.KIMI_API_KEY)
+                summarize.DEEPSEEK_API_KEY)
         summarize.RAW, summarize.OUT_DIR = raw_path, out_dir
         summarize._post_json = self._fake_post
-        summarize.QWEN_API_KEY, summarize.KIMI_API_KEY = "test-key", "test-key"
+        summarize.DEEPSEEK_API_KEY = "test-key"
         try:
             summarize.main()
         finally:
             (summarize.RAW, summarize.OUT_DIR, summarize._post_json,
-             summarize.QWEN_API_KEY, summarize.KIMI_API_KEY) = orig
+             summarize.DEEPSEEK_API_KEY) = orig
 
         with open(os.path.join(out_dir, "2026-11-30.json"), encoding="utf-8") as f:
             report = json.load(f)

@@ -256,25 +256,25 @@ class TestDateContext(unittest.TestCase):
 
     def _captured(self, fn, **kw):
         got = {}
-        orig = (S._post_json, S.DEEPSEEK_API_KEY, S.LLM_PROVIDER)
+        orig = (S._post_json, S.DEEPSEEK_API_KEY)
         S._post_json = lambda u, k, payload, label="api": got.setdefault("p", payload)
-        S.DEEPSEEK_API_KEY, S.LLM_PROVIDER = "test", "deepseek"
+        S.DEEPSEEK_API_KEY = "test"
         try:
             fn([{"title": "t", "url": "u"}], **kw)
         finally:
-            S._post_json, S.DEEPSEEK_API_KEY, S.LLM_PROVIDER = orig
+            S._post_json, S.DEEPSEEK_API_KEY = orig
         return got["p"]["messages"][0]["content"]
 
     def test_every_call_injects_date(self):
-        for fn in (S.call_qwen_summary, S.call_qwen_summary_thin,
+        for fn in (S.call_summary, S.call_summary_thin,
                    S.call_scorer_score, S._call_scorer_full):
             sysmsg = self._captured(fn, date_str="2026-11-30")
             self.assertIn("当前日期：2026-11-30", sysmsg, fn.__name__)
 
     def test_base_prompt_unchanged(self):
         # 只追加，不改主体：便于和历史提示词比对
-        sysmsg = self._captured(S.call_qwen_summary, date_str="2026-11-30")
-        self.assertTrue(sysmsg.startswith(S.QWEN_SUMMARY_PROMPT))
+        sysmsg = self._captured(S.call_summary, date_str="2026-11-30")
+        self.assertTrue(sysmsg.startswith(S.SUMMARY_PROMPT))
 
 
 class TestOfficialMap(unittest.TestCase):

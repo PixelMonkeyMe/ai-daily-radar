@@ -63,7 +63,7 @@ class TestUsageInReport(unittest.TestCase):
         def fake_post(url, key, payload, label="api"):
             S._record_call(label, payload, {"prompt_tokens": 100, "completion_tokens": 50})
             system = payload["messages"][0]["content"] if payload["messages"][0].get("role") == "system" else ""
-            if system.startswith(S.KIMI_SCORE_PROMPT):
+            if system.startswith(S.SCORE_PROMPT):
                 return [{"title": "t1", "url": "u1", "importance": 3, "maturity": "B"}]
             if "overview" in system or "今日总结" in system:
                 return {"overview": "o", "conclusions": ["c"], "top_picks": [],
@@ -71,22 +71,20 @@ class TestUsageInReport(unittest.TestCase):
             return [{"title": "t1", "url": "u1", "source": "s", "brief": "b", "what": "w",
                      "industry_use": "x", "capability": "c", "assessment": "a", "risk": "r"}]
 
-        orig = (S.RAW, S.OUT_DIR, S._post_json, S.QWEN_API_KEY,
-                S.DEEPSEEK_API_KEY, S.KIMI_API_KEY, S.LLM_PROVIDER)
+        orig = (S.RAW, S.OUT_DIR, S._post_json, S.DEEPSEEK_API_KEY)
         S.RAW, S.OUT_DIR, S._post_json = raw_path, os.path.join(tmp, "reports"), fake_post
-        S.QWEN_API_KEY, S.DEEPSEEK_API_KEY, S.KIMI_API_KEY, S.LLM_PROVIDER = "q", "d", "", ""
+        S.DEEPSEEK_API_KEY = "mock-deepseek-key"
         try:
             S.main()
         finally:
-            (S.RAW, S.OUT_DIR, S._post_json, S.QWEN_API_KEY,
-             S.DEEPSEEK_API_KEY, S.KIMI_API_KEY, S.LLM_PROVIDER) = orig
+            S.RAW, S.OUT_DIR, S._post_json, S.DEEPSEEK_API_KEY = orig
 
         rep = json.load(open(os.path.join(tmp, "reports", "2026-12-01.json"), encoding="utf-8"))
         u = rep["llm_usage"]
         self.assertEqual(u["totals"]["calls"], 3)          # 摘要 + 评分 + 综合
         roles = {c["role"] for c in u["calls"]}
-        self.assertIn("qwen", roles)
-        self.assertIn("deepseek", roles)                   # 综合也记上了
+        self.assertEqual(roles, {"deepseek"})
+        self.assertEqual({c["model"] for c in u["calls"]}, {"deepseek-flash"})
 
 
 if __name__ == "__main__":

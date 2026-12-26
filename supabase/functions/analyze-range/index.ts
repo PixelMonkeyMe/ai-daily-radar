@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
 Deno.serve(async (req) => {
@@ -11,53 +12,55 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  })
+  if (req.method !== 'POST') return json({ success: false, error: '请求方法不受支持' }, 405)
+
+  const input = await req.json().catch(() => null)
+  const { start_date, end_date } = input ?? {}
+  const isDate = (value: unknown) => {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+    const date = new Date(value + 'T00:00:00Z')
+    return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value
+  }
+  if (!isDate(start_date) || !isDate(end_date) || start_date > end_date) {
+    return json({ success: false, error: '请选择有效的日期范围' }, 400)
+  }
   try {
-    const { start_date, end_date, model } = await req.json()
-
-    if (!start_date || !end_date) {
-      throw new Error('start_date and end_date are required')
-    }
-
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    const kimiApiKey = Deno.env.get('kimi_api_key') || ''
-    const qwenApiKey = Deno.env.get('qwen_api_key') || ''
-
-    // 模型选择：默认 kimi，支持 qwen
-    const useModel = model || 'kimi'
-
+    const apiKey = Deno.env.get('DEEPSEEK_API_KEY')?.trim()
+    const modelName = 'deepseek-flash'
     const supabase = createClient(supabaseUrl, supabaseKey)
-
-    // Check cache first (cache_key 包含模型标识，避免模型切换后命中旧缓存)
-    const cacheKey = `${useModel}_${start_date}_${end_date}`
-    const { data: cached } = await supabase
-      .from('analysis_cache')
-      .select('*')
-      .eq('cache_key', cacheKey)
-      .gte('expires_at', new Date().toISOString())
-      .single()
-
-    if (cached) {
-      return new Response(JSON.stringify({ success: true, data: cached.result, cached: true }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
-    // Query items from the date range
-    const { data: items, error } = await supabase
+    const limit = 100
+    const { data: rows, error } = await supabase
       .from('items')
-      .select('*')
+      .select('title, source, date, importance, url')
       .gte('date', start_date)
       .lte('date', end_date)
       .order('importance', { ascending: false })
-      .limit(100)
+      .order('date', { ascending: false })
+      .order('url', { ascending: true })
+      .limit(limit + 1)
 
-    if (error) throw error
-    if (!items || items.length === 0) {
-      return new Response(JSON.stringify({ success: true, data: null, message: '该时段暂无数据' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
+    if (error) throw new Error('读取分析数据失败：' + error.code)
+    const items = (rows ?? []).slice(0, limit)
+    const coverage = { analyzed_count: items.length, truncated: (rows ?? []).length > limit }
+    if (!items.length) {
+      return json({ success: true, data: null, message: '该时段暂无数据', ...coverage })
     }
+
+    const cacheKey = `v2_${modelName}_${start_date}_${end_date}_${coverage.analyzed_count}_${coverage.truncated}`
+    const { data: cached, error: cacheError } = await supabase
+      .from('analysis_cache')
+      .select('result')
+      .eq('cache_key', cacheKey)
+      .gte('expires_at', new Date().toISOString())
+      .maybeSingle()
+    if (cacheError) console.warn('analyze-range cache read:', cacheError.code)
+    if (cached) return json({ success: true, data: cached.result, cached: true, ...coverage })
 
     // Prepare data for AI analysis
     const itemsSummary = items.map((item: any) => ({
@@ -90,54 +93,31 @@ ${JSON.stringify(itemsSummary, null, 2)}
 
 请用中文回答，格式清晰，重点突出。`
 
-    // Call AI API (Kimi or Qwen)
-    let apiResponse: Response
-    if (useModel === 'qwen') {
-      if (!qwenApiKey) throw new Error('qwen_api_key not configured')
-      apiResponse = await fetch('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${qwenApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'qwen-plus',
-          messages: [{ role: 'user', content: prompt }],
-          max_tokens: 2000,
-        }),
-      })
-      if (!apiResponse.ok) {
-        const errText = await apiResponse.text()
-        throw new Error(`Qwen API error: ${apiResponse.status} - ${errText}`)
-      }
-    } else {
-      if (!kimiApiKey) throw new Error('kimi_api_key not configured')
-      apiResponse = await fetch('https://api.moonshot.cn/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${kimiApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'kimi-k2.6',
-          messages: [{ role: 'user', content: prompt }],
-          temperature: 1,
-        }),
-      })
-      if (!apiResponse.ok) {
-        const errText = await apiResponse.text()
-        throw new Error(`Kimi API error: ${apiResponse.status} - ${errText}`)
-      }
-    }
+    if (!apiKey) throw new Error('DEEPSEEK_API_KEY not configured')
+    const apiResponse = await fetch('https://api.deepseek.com/v1/chat/completions', {
+      method: 'POST',
+      signal: AbortSignal.timeout(50000),
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: modelName,
+        messages: [{ role: 'user', content: prompt }],
+        thinking: { type: 'disabled' },
+      }),
+    })
+    if (!apiResponse.ok) throw new Error(`DeepSeek API HTTP ${apiResponse.status}`)
 
     const apiData = await apiResponse.json()
-    const analysis = apiData.choices[0].message.content
+    const analysis = apiData.choices?.[0]?.message?.content
+    if (typeof analysis !== 'string' || !analysis.trim()) throw new Error('模型返回空结果')
 
     // Cache the result (24 hours)
     const expiresAt = new Date()
     expiresAt.setHours(expiresAt.getHours() + 24)
 
-    await supabase.from('analysis_cache').upsert({
+    const { error: cacheWriteError } = await supabase.from('analysis_cache').upsert({
       cache_key: cacheKey,
       start_date,
       end_date,
@@ -146,14 +126,10 @@ ${JSON.stringify(itemsSummary, null, 2)}
       created_at: new Date().toISOString(),
     }, { onConflict: 'cache_key' })
 
-    return new Response(JSON.stringify({ success: true, data: analysis, cached: false }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
-
+    if (cacheWriteError) console.warn('analyze-range cache write:', cacheWriteError.code)
+    return json({ success: true, data: analysis, cached: false, ...coverage })
   } catch (error) {
-    return new Response(JSON.stringify({ success: false, error: error.message }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    console.error('analyze-range:', error instanceof Error ? error.message : 'unexpected error')
+    return json({ success: false, error: 'AI 分析暂时不可用，请稍后重试' }, 502)
   }
 })

@@ -32,12 +32,16 @@ jobs:
       
       - name: Detect changes
         id: detect
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
         run: |
-          # 获取变更的文件
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            CHANGED_FILES=$(git diff --name-only "$PR_BASE"...HEAD)
+          elif [ -n "$PUSH_BEFORE" ] && { git cat-file -e "$PUSH_BEFORE^{commit}" 2>/dev/null || git fetch origin "$PUSH_BEFORE"; }; then
+            CHANGED_FILES=$(git diff --name-only "$PUSH_BEFORE" HEAD)
           else
-            CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
+            CHANGED_FILES=$(git ls-files)
           fi
           
           echo "Changed files:"

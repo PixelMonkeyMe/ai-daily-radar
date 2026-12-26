@@ -2,7 +2,11 @@
    依赖: 无。消费方: 全部页面。API 见底部 window.ADR；可变状态（sb/cache/currentUser 等）为模块私有。 */
 (function () {
   /* ── 版本号（唯一来源：升级 fav.js 时只改这里，build_site.py 构建时自动读取注入缓存破坏参数） ── */
-  var APP_VERSION = "3.3d-19";
+  var APP_VERSION = "3.3d-20";
+  var confidenceUrl = typeof document === "undefined" || !document.currentScript
+    ? "fav_confidence.json" : new URL("fav_confidence.json", document.currentScript.src).href;
+  var cloudStatus = "loading";
+  var cloudLoadVersion = 0;
 
   /* ── Supabase 配置 ── */
   var SUPABASE_URL = "https://bvhzexdluniqdwmsxaxw.supabase.co";
@@ -214,9 +218,14 @@
       refreshAll();
       return;
     }
+    var loadVersion = ++cloudLoadVersion;
+    cloudStatus = "loading";
+    refreshAll();
     try {
       var res = await sb.from("favorites").select("*").order("created_at", { ascending: false });
+      if (loadVersion !== cloudLoadVersion) return;
       if (res.error) throw res.error;
+      cloudStatus = "ready";
       var favs = (res.data || []).map(rowToFav);
       /* 云端有数据才覆盖本地；云端为空时保留本地缓存（可能是 RLS 权限问题或写入延迟） */
       if (favs.length > 0) {
@@ -237,6 +246,8 @@
         }
       }
     } catch (e) {
+      if (loadVersion !== cloudLoadVersion) return;
+      cloudStatus = "error";
       console.warn("cloud load failed, using cache:", e);
       cache = localLoad();
       updateSyncStatus("离线模式（本地缓存）");
@@ -501,7 +512,7 @@
   var favConfidence = {};
   function loadFavConfidence() {
     if (typeof fetch !== "function") return;
-    fetch("fav_confidence.json", { cache: "no-cache" })
+    fetch(confidenceUrl, { cache: "no-cache" })
       .then(function (r) { return r.ok ? r.json() : {}; })
       .then(function (m) {
         favConfidence = m || {};
@@ -833,6 +844,8 @@
   };
   window.adrLogout = async function () {
     await sb.auth.signOut();
+    cloudLoadVersion++;
+    cloudStatus = "loading";
     currentUser = null;
     cache = [];
     localSave([]);
@@ -1384,6 +1397,8 @@
       supabaseUrl: SUPABASE_URL,
       supabaseKey: SUPABASE_KEY,
       isLoggedIn: isLoggedIn,
+      cloudStatus: function () { return cloudStatus; },
+      reloadFavorites: cloudLoad,
       load: load,
       isFav: isFav,
       autoCategorize: autoCategorize,

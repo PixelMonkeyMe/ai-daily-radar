@@ -37,13 +37,9 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/fetch_sources.py
 
-      - name: AI 解读（Qwen 摘要 + Kimi 评分）
+      - name: AI 解读（DeepSeek Flash）
         env:
-          MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
-          QWEN_API_KEY: ${{ secrets.QWEN_API_KEY }}
           DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API_KEY }}
-          # 回滚开关：设 LLM_PROVIDER=kimi 即切回 Kimi；不设则优先用 DeepSeek
-          # LLM_PROVIDER: kimi
         run: python scripts/summarize.py
 
       - name: 生成网页（含故事分组 + Top5 补全 + SQLite 持久化）
@@ -56,14 +52,6 @@ jobs:
           SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
         run: python scripts/backfill_ai_analysis.py
 
-      - name: 邮件推送日报
-        env:
-          SMTP_AUTH_CODE: ${{ secrets.SMTP_AUTH_CODE }}
-          SMTP_USER: ${{ secrets.SMTP_USER }}
-          MAIL_TO: ${{ secrets.MAIL_TO }}
-          SMTP_SERVER: ${{ secrets.SMTP_SERVER }}
-        run: python scripts/send_email.py
-
       - name: Phase 3 就绪度检测
         run: python scripts/check_phase3_readiness.py
 
@@ -74,3 +62,11 @@ jobs:
           git add data/reports data/radar.db data/phase3_readiness.json docs docs/usage.tsv
           git commit -m "日报 $(date +%F)" || echo "无新内容，跳过提交"
           git push
+
+      - name: 邮件推送日报
+        env:
+          SMTP_AUTH_CODE: ${{ secrets.SMTP_AUTH_CODE }}
+          SMTP_USER: ${{ secrets.SMTP_USER }}
+          MAIL_TO: ${{ secrets.MAIL_TO }}
+          SMTP_SERVER: ${{ secrets.SMTP_SERVER }}
+        run: python scripts/send_email.py

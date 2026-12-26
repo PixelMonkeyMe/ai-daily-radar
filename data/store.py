@@ -43,7 +43,6 @@ def insert_items(items, date_str, importance_map=None):
     importance_map: {url: int} 可选，AI 解读后的 importance 分数
     """
     importance_map = importance_map or {}
-    now = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M")
     conn = _connect()
     inserted = 0
     updated = 0
@@ -51,29 +50,33 @@ def insert_items(items, date_str, importance_map=None):
         url = item.get("url", "")
         if not url:
             continue
-        title = item.get("title", "")
+        title = (item.get("title") or "").strip()
         source = item.get("source", "")
         imp = importance_map.get(url, item.get("importance", 3))
         try:
             conn.execute(
                 "INSERT INTO items (url, title, source, date, first_seen, last_seen, importance, history_dates) "
                 "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                (url, title, source, date_str, now, now, imp, date_str)
+                (url, title or url, source, date_str, date_str, date_str, imp, date_str)
             )
             inserted += 1
         except sqlite3.IntegrityError:
             # 已存在：追加日期到 history_dates，更新 last_seen 和 importance
             row = conn.execute(
-                "SELECT history_dates FROM items WHERE url=?", (url,)
+                "SELECT date, title, importance, history_dates FROM items WHERE url=?", (url,)
             ).fetchone()
-            existing_dates = row[0] if row and row[0] else ""
-            date_list = [d.strip() for d in existing_dates.split(",") if d.strip()]
-            if date_str not in date_list:
-                date_list.append(date_str)
-            new_history = ",".join(sorted(set(date_list)))
+            if row is None:
+                raise
+            dates = sorted({row["date"], date_str} | {
+                d.strip() for d in (row["history_dates"] or "").split(",") if d.strip()
+            })
+            latest = date_str == dates[-1]
             conn.execute(
-                "UPDATE items SET last_seen=?, importance=?, history_dates=? WHERE url=?",
-                (now, imp, new_history, url)
+                "UPDATE items SET date=?, first_seen=?, last_seen=?, title=?, importance=?, "
+                "history_dates=? WHERE url=?",
+                (dates[0], dates[0], dates[-1],
+                 (title if latest else row["title"]) or row["title"] or title or url,
+                 imp if latest else row["importance"], ",".join(dates), url)
             )
             updated += 1
     conn.commit()
@@ -130,8 +133,8 @@ def get_top_historical(min_date, limit=20, min_importance=4):
     """获取历史中 importance >= min_importance 的高分条目（用于 Top 5 补全）"""
     conn = _connect()
     rows = conn.execute(
-        "SELECT url, title, source, date, importance FROM items "
-        "WHERE date >= ? AND importance >= ? "
+        "SELECT url, title, source, last_seen AS date, importance FROM items "
+        "WHERE last_seen >= ? AND importance >= ? "
         "ORDER BY importance DESC, last_seen DESC LIMIT ?",
         (min_date, min_importance, limit)
     ).fetchall()
@@ -143,7 +146,13 @@ def cleanup_old(days=90):
     """清理 N 天前的数据"""
     cutoff = (datetime.now(timezone(timedelta(hours=8))) - timedelta(days=days)).strftime("%Y-%m-%d")
     conn = _connect()
-    cur = conn.execute("DELETE FROM items WHERE date < ?", (cutoff,))
+    last_report_date = "COALESCE(NULLIF(substr(history_dates, -10), ''), date)"
+    # 保留已不在日报 JSON 中的历史记录，并修正旧版写入的运行时间。
+    conn.execute(
+        f"UPDATE items SET first_seen=date, last_seen={last_report_date} "
+        f"WHERE first_seen != date OR last_seen != {last_report_date}"
+    )
+    cur = conn.execute("DELETE FROM items WHERE last_seen < ?", (cutoff,))
     conn.commit()
     deleted = cur.rowcount
     conn.close()
