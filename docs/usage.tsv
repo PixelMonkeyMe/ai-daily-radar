@@ -160,3 +160,8 @@ date	runner	model	tokens_in	tokens_out	cache_read	cost_usd	notes
 2026-12-26	gh-actions-daily	qwen3.8-flash	476	1295	0	0.0006	summarize:qwen
 2026-12-26	gh-actions-daily	deepseek-flash	4006	3387	0	0.0000	summarize:deepseek
 2026-12-26	gh-actions-daily	deepseek-flash	2118	2168	0	0.0000	summarize:deepseek
+2026-12-26	gh-actions-daily	deepseek-flash	2606	3756	0	0.0000	summarize:deepseek
+2026-12-26	gh-actions-daily	deepseek-flash	4404	5240	0	0.0000	summarize:deepseek
+2026-12-26	gh-actions-daily	deepseek-flash	571	661	0	0.0000	summarize:deepseek
+2026-12-26	gh-actions-daily	deepseek-flash	3988	3811	0	0.0000	summarize:deepseek
+2026-12-26	gh-actions-daily	deepseek-flash	2134	1912	0	0.0000	summarize:deepseek
