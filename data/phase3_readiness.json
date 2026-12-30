@@ -4,6 +4,23 @@
   "split_days": 10,
   "reports": [
     {
+      "date": "2026-12-30",
+      "pipeline": "split",
+      "items": 35,
+      "scored_items": 34,
+      "thin_items": 1,
+      "complete_rate": 1.0,
+      "importance_dist": {
+        "1": 8,
+        "2": 12,
+        "3": 10,
+        "4": 4,
+        "5": 1
+      },
+      "mid_range_rate": 0.743,
+      "avg_importance": 2.37
+    },
+    {
       "date": "2026-12-29",
       "pipeline": "split",
       "items": 38,
@@ -155,27 +172,10 @@
       },
       "mid_range_rate": 0.816,
       "avg_importance": 2.13
-    },
-    {
-      "date": "2026-12-20",
-      "pipeline": "split",
-      "items": 35,
-      "scored_items": 34,
-      "thin_items": 1,
-      "complete_rate": 1.0,
-      "importance_dist": {
-        "1": 11,
-        "2": 13,
-        "3": 9,
-        "4": 2,
-        "5": 0
-      },
-      "mid_range_rate": 0.686,
-      "avg_importance": 2.06
     }
   ],
   "avg_complete_rate": 1.0,
-  "avg_mid_range_rate": 0.696,
+  "avg_mid_range_rate": 0.702,
   "skipped": {
     "no_pipeline_field": 0,
     "old_pipeline": 0,
@@ -187,5 +187,5 @@
     "mid_range_rate": 0.6,
     "min_days": 3
   },
-  "checked_at": "2026-12-29T06:53:02.109565"
+  "checked_at": "2026-12-30T05:54:48.817996"
 }
