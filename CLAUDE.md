@@ -31,7 +31,7 @@
 9. **安全**：无硬编码密钥、service key 永不进前端、权限校验在 RLS 服务端（清单 → `docs/rules/03`）
 10. **内容正确性**：日报事实类改动走 verify（`scripts/fetch_grounding.py` / `audit_reports.py`，核验只能在 Actions）（→ `docs/rules/02`）
 11. **会话长度自查**：每个任务收尾时判断是否该切新会话。触发条件（任一）：① 已完成 3 个以上独立任务 ② 对话跨越 2 天以上 ③ 开始需要翻文档才能想起早期决策 ④ 用户问"之前那个……"。触发即主动提示 + 跑 `/handoff` 生成交接文档，**不要等上下文被压缩**（压缩后细节不可恢复）
-12. **LLM 成本口径**：`qwen3.8-flash`（解读）+ `deepseek-flash`（评分/总览/兜底）；DeepSeek 只用 chat/completions，**不用** Search/Fetch/OCR（单独计费）；核算用 `scripts/cost_report.py`。
+12. **LLM 成本口径**：2026-12-18 起只用 `deepseek-flash`（解读 + 评分/总览/兜底，原 Qwen 摘要已改走 DeepSeek）；DeepSeek 只用 chat/completions，**不用** Search/Fetch/OCR（单独计费）；核算用 `scripts/cost_report.py`。
     ⚠️ 别假设「cron 08:00 北京 = DeepSeek 空闲价」：免费版调度实际推迟到下午甚至 22:41，多数落在高峰段（空闲窗口 00:30–08:30 北京）。`cost_report.py` 已改为读报告 `fetched_at` 按实际档计价，并附另一档数字，报价时说明按哪档算。
 
 ## 核心原则

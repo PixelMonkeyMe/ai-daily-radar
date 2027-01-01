@@ -37,7 +37,7 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: python scripts/fetch_sources.py
 
-      - name: AI 解读（Qwen 摘要 + Kimi 评分）
+      - name: AI 解读（DeepSeek 摘要 + 评分）
         env:
           MOONSHOT_API_KEY: ${{ secrets.MOONSHOT_API_KEY }}
           QWEN_API_KEY: ${{ secrets.QWEN_API_KEY }}

@@ -1,4 +1,4 @@
-"""调用 Qwen 生成摘要 + Kimi 评分，把 raw.json 变成 report.json"""
+"""调用 DeepSeek 生成摘要 + 评分，把 raw.json 变成 report.json"""
 import json
 import os
 import re
@@ -21,12 +21,11 @@ KIMI_API_KEY = os.environ.get("MOONSHOT_API_KEY", "").strip()
 KIMI_MODEL = os.environ.get("KIMI_MODEL", "kimi-k3.1-pro")
 KIMI_API_URL = "https://api.moonshot.cn/v1/chat/completions"
 
-# Qwen 配置（用于摘要生成）
-QWEN_API_KEY = os.environ.get("QWEN_API_KEY", "").strip()
-# 2026-12-10 降本迁移：qwen3.7-plus（¥1.6/¥6.4 每百万）→ qwen3.8-flash（¥0.8/¥2.7）。
-# 回滚：设 QWEN_MODEL=qwen3.7-plus，或把默认值改回去。
-QWEN_MODEL = os.environ.get("QWEN_MODEL", "qwen3.8-flash")
-QWEN_API_URL = "https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions"
+# 摘要生成（2026-12-18 用户决定只保留 DeepSeek：原 Qwen 摘要改走 DeepSeek）
+# 下游沿用 QWEN_* 变量名，值复用 DEEPSEEK_* 连接/模型，避免动主流程。
+QWEN_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "").strip()
+QWEN_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash")
+QWEN_API_URL = os.environ.get("DEEPSEEK_API_URL", "https://api.deepseek.com/v1/chat/completions")
 
 # DeepSeek 配置（用于评分 / 总览综合 / 全量兜底，替换 Kimi）
 DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "").strip()
