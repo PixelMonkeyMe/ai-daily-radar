@@ -7,6 +7,7 @@
   SMTP_SERVER: SMTP 服务器地址
   SMTP_PORT: SMTP 端口（默认 465）
 """
+import html
 import json
 import os
 import sys
@@ -21,6 +22,17 @@ REPORTS_DIR = os.path.join(BASE, "data", "reports")
 
 SMTP_SERVER = os.environ.get("SMTP_SERVER", "")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "465"))
+
+
+def _esc(val):
+    return html.escape(str(val or ""), quote=True)
+
+
+def _safe_url(url):
+    u = str(url or "").strip()
+    if u.startswith(("http://", "https://")):
+        return html.escape(u, quote=True)
+    return "#"
 
 
 def build_email_html(report):
@@ -68,18 +80,18 @@ def build_email_html(report):
 
     # Header
     parts.append(f'<div class="header"><h1>AI 日报雷达</h1>'
-                 f'<div class="meta">{date} | {len(items)} 条资讯</div>'
+                 f'<div class="meta">{_esc(date)} | {len(items)} 条资讯</div>'
                  f'<span class="badge">{"AI 深度解读" if ai_enabled else "原始榜单"}</span></div>')
     parts.append('<div class="content">')
 
     # Summary
     if summary and ai_enabled:
         parts.append('<div class="summary"><h2>今日总结</h2><dl>')
-        parts.append(f'<dt>今日总览</dt><dd>{summary.get("overview", "")}</dd>')
+        parts.append(f'<dt>今日总览</dt><dd>{_esc(summary.get("overview", ""))}</dd>')
         for c in summary.get("conclusions", []):
-            parts.append(f'<dt>核心结论</dt><dd>{c}</dd>')
-        parts.append(f'<dt>行业启示</dt><dd>{summary.get("industry_use", "")}</dd>')
-        parts.append(f'<dt>风险提示</dt><dd>{summary.get("risks", "")}</dd>')
+            parts.append(f'<dt>核心结论</dt><dd>{_esc(c)}</dd>')
+        parts.append(f'<dt>行业启示</dt><dd>{_esc(summary.get("industry_use", ""))}</dd>')
+        parts.append(f'<dt>风险提示</dt><dd>{_esc(summary.get("risks", ""))}</dd>')
         parts.append('</dl></div>')
 
     # Items
@@ -87,25 +99,25 @@ def build_email_html(report):
         title = item.get("title", "")
         url = item.get("url", "")
         src = item.get("source", "")
-        parts.append(f'<div class="card"><h3><a href="{url}">{title}</a></h3>')
-        parts.append(f'<div class="tags"><span class="tag-src">{src}</span></div>')
+        parts.append(f'<div class="card"><h3><a href="{_safe_url(url)}">{_esc(title)}</a></h3>')
+        parts.append(f'<div class="tags"><span class="tag-src">{_esc(src)}</span></div>')
         brief = item.get("brief") or item.get("what") or item.get("description", "")
         if brief:
-            parts.append(f'<div class="brief">{brief}</div>')
+            parts.append(f'<div class="brief">{_esc(brief)}</div>')
         if ai_enabled and item.get("what"):
             parts.append('<div class="detail"><dl>')
             for label, key in [("这是什么", "what"), ("行业用途", "industry_use"),
                                ("能力", "capability"), ("评估", "assessment"), ("风险", "risk")]:
                 val = item.get(key)
                 if val:
-                    parts.append(f'<dt>{label}</dt><dd>{val}</dd>')
+                    parts.append(f'<dt>{label}</dt><dd>{_esc(val)}</dd>')
             parts.append('</dl></div>')
         parts.append('</div>')
 
     # Footer
     parts.append('</div>')
     parts.append('<div class="footer">由 AI 日报雷达自动生成 | '
-                 '<a href="https://github.com">查看完整日报</a></div>')
+                 f'<a href="{_safe_url(os.environ.get("SITE_URL", "https://pixelmonkeyme.github.io/ai-daily-radar/"))}">查看完整日报</a></div>')
     parts.append('</div></body></html>')
 
     return ''.join(parts)
@@ -152,7 +164,8 @@ def main():
     if not files:
         print("没有找到日报数据，跳过邮件推送")
         return
-    report = json.load(open(files[0], encoding="utf-8"))
+    with open(files[0], encoding="utf-8") as f:
+        report = json.load(f)
     send_email(report)
 
 
