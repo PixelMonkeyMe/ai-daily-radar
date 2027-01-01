@@ -3,6 +3,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
 }
 
 Deno.serve(async (req) => {
@@ -11,105 +12,72 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
-  // JWT 鉴权
+  const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), {
+    status,
+    headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+  })
+  if (req.method !== 'POST') return json({ success: false, error: '请求方法不受支持' }, 405)
+
+  // 前置 JWT 鉴权（在读取 DB/缓存/LLM 之前）
   const authHeader = req.headers.get('Authorization')
   const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
   if (!token) {
-    return new Response(JSON.stringify({ success: false, error: 'Unauthorized: 请先登录' }), {
-      status: 401,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    return json({ success: false, error: 'Unauthorized: 请先登录' }, 401)
   }
 
   try {
-    const { start_date, end_date, model } = await req.json()
-
-    if (!start_date || !end_date) {
-      return new Response(JSON.stringify({ success: false, error: 'start_date and end_date are required' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
-    // 日期参数校验：格式、顺序、跨度上限（UTC 日期差 <= 120 天）
-    const datePattern = /^\d{4}-\d{2}-\d{2}$/
-    if (!datePattern.test(start_date) || !datePattern.test(end_date)) {
-      return new Response(JSON.stringify({ success: false, error: '日期格式必须为 YYYY-MM-DD' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    if (start_date > end_date) {
-      return new Response(JSON.stringify({ success: false, error: 'start_date 不能晚于 end_date' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    const startMs = Date.parse(`${start_date}T00:00:00Z`)
-    const endMs = Date.parse(`${end_date}T00:00:00Z`)
-    if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
-      return new Response(JSON.stringify({ success: false, error: '日期无效' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-    const spanDays = Math.round((endMs - startMs) / 86400000)
-    if (spanDays > 120) {
-      return new Response(JSON.stringify({ success: false, error: '日期跨度不能超过 120 天' }), {
-        status: 400,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
-    }
-
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    const deepseekApiKey = Deno.env.get('deepseek_api_key') || Deno.env.get('DEEPSEEK_API_KEY') || ''
-    const qwenApiKey = Deno.env.get('qwen_api_key') || ''
-
-    // 模型选择：默认 deepseek，支持 qwen 回退
-    const useModel = model || 'deepseek'
-
+    const apiKey = Deno.env.get('DEEPSEEK_API_KEY')?.trim() || Deno.env.get('deepseek_api_key')?.trim()
+    const modelName = 'deepseek-flash'
     const supabase = createClient(supabaseUrl, supabaseKey)
 
-    // 校验用户 JWT
     const { data: userData, error: authError } = await supabase.auth.getUser(token)
     if (authError || !userData?.user) {
-      return new Response(JSON.stringify({ success: false, error: 'Unauthorized: 请先登录' }), {
-        status: 401,
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
+      return json({ success: false, error: 'Unauthorized: 请先登录' }, 401)
     }
 
-    // Check cache first (cache_key 包含模型标识，避免模型切换后命中旧缓存)
-    const cacheKey = `${useModel}_${start_date}_${end_date}`
-    const { data: cached } = await supabase
-      .from('analysis_cache')
-      .select('*')
-      .eq('cache_key', cacheKey)
-      .gte('expires_at', new Date().toISOString())
-      .single()
-
-    if (cached) {
-      return new Response(JSON.stringify({ success: true, data: cached.result, cached: true }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
+    const input = await req.json().catch(() => null)
+    const { start_date, end_date } = input ?? {}
+    const isDate = (value: unknown) => {
+      if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+      const date = new Date(value + 'T00:00:00Z')
+      return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value
+    }
+    if (!isDate(start_date) || !isDate(end_date) || start_date > end_date) {
+      return json({ success: false, error: '请选择有效的日期范围' }, 400)
+    }
+    if ((Date.parse(end_date + 'T00:00:00Z') - Date.parse(start_date + 'T00:00:00Z')) / 86400000 > 120) {
+      return json({ success: false, error: '日期范围不能超过 120 天' }, 400)
     }
 
-    // Query items from the date range
-    const { data: items, error } = await supabase
+    const limit = 100
+    const { data: rows, error } = await supabase
       .from('items')
-      .select('*')
+      .select('title, source, date, importance, url')
       .gte('date', start_date)
       .lte('date', end_date)
       .order('importance', { ascending: false })
-      .limit(100)
+      .order('date', { ascending: false })
+      .order('url', { ascending: true })
+      .limit(limit + 1)
 
-    if (error) throw error
-    if (!items || items.length === 0) {
-      return new Response(JSON.stringify({ success: true, data: null, message: '该时段暂无数据' }), {
-        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-      })
+    if (error) throw new Error('读取分析数据失败：' + error.code)
+    const items = (rows ?? []).slice(0, limit)
+    const coverage = { analyzed_count: items.length, truncated: (rows ?? []).length > limit }
+    if (!items.length) {
+      return json({ success: true, data: null, message: '该时段暂无数据', ...coverage })
     }
+
+    const cacheKey = `v2_${modelName}_${start_date}_${end_date}_${coverage.analyzed_count}_${coverage.truncated}`
+    const { data: cached, error: cacheError } = await supabase
+      .from('analysis_cache')
+      .select('result')
+      .eq('cache_key', cacheKey)
+      .gte('expires_at', new Date().toISOString())
+      .maybeSingle()
+    if (cacheError) console.warn('analyze-range cache read:', cacheError.code)
+    if (cached) return json({ success: true, data: cached.result, cached: true, ...coverage })
 
     // Prepare data for AI analysis
     const itemsSummary = items.map((item: any) => ({
@@ -142,53 +110,31 @@ ${JSON.stringify(itemsSummary, null, 2)}
 
 请用中文回答，格式清晰，重点突出。`
 
-    // Call AI API (DeepSeek 默认，Qwen 可选回退)
-    let apiResponse: Response
-    if (useModel === 'qwen') {
-      if (!qwenApiKey) throw new Error('qwen_api_key not configured')
-      apiResponse = await fetch('https://dashscope.aliyuncs.com/compatible-mode/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${qwenApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'qwen-plus',
-          messages: [{ role: 'user', content: prompt }],
-          max_tokens: 2000,
-        }),
-      })
-      if (!apiResponse.ok) {
-        const errText = await apiResponse.text()
-        throw new Error(`Qwen API error: ${apiResponse.status} - ${errText}`)
-      }
-    } else {
-      if (!deepseekApiKey) throw new Error('deepseek_api_key not configured')
-      apiResponse = await fetch('https://api.deepseek.com/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${deepseekApiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          model: 'deepseek-flash',
-          messages: [{ role: 'user', content: prompt }],
-        }),
-      })
-      if (!apiResponse.ok) {
-        const errText = await apiResponse.text()
-        throw new Error(`DeepSeek API error: ${apiResponse.status} - ${errText}`)
-      }
-    }
+    if (!apiKey) throw new Error('DEEPSEEK_API_KEY not configured')
+    const apiResponse = await fetch('https://api.deepseek.com/v1/chat/completions', {
+      method: 'POST',
+      signal: AbortSignal.timeout(50000),
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model: modelName,
+        messages: [{ role: 'user', content: prompt }],
+        thinking: { type: 'disabled' },
+      }),
+    })
+    if (!apiResponse.ok) throw new Error(`DeepSeek API HTTP ${apiResponse.status}`)
 
     const apiData = await apiResponse.json()
-    const analysis = apiData.choices[0].message.content
+    const analysis = apiData.choices?.[0]?.message?.content
+    if (typeof analysis !== 'string' || !analysis.trim()) throw new Error('模型返回空结果')
 
     // Cache the result (24 hours)
     const expiresAt = new Date()
     expiresAt.setHours(expiresAt.getHours() + 24)
 
-    await supabase.from('analysis_cache').upsert({
+    const { error: cacheWriteError } = await supabase.from('analysis_cache').upsert({
       cache_key: cacheKey,
       start_date,
       end_date,
@@ -197,14 +143,10 @@ ${JSON.stringify(itemsSummary, null, 2)}
       created_at: new Date().toISOString(),
     }, { onConflict: 'cache_key' })
 
-    return new Response(JSON.stringify({ success: true, data: analysis, cached: false }), {
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
-
+    if (cacheWriteError) console.warn('analyze-range cache write:', cacheWriteError.code)
+    return json({ success: true, data: analysis, cached: false, ...coverage })
   } catch (error) {
-    return new Response(JSON.stringify({ success: false, error: error.message }), {
-      status: 500,
-      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
-    })
+    console.error('analyze-range:', error instanceof Error ? error.message : 'unexpected error')
+    return json({ success: false, error: 'AI 分析暂时不可用，请稍后重试' }, 502)
   }
 })
