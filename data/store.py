@@ -9,32 +9,85 @@ DB_PATH = os.path.join(BASE, "data", "radar.db")
 # Jaccard 相似度阈值（标题模糊匹配）
 SIMILARITY_THRESHOLD = 0.6
 
+# 已初始化过表结构的 DB 路径（绝对路径）集合
+_INIT_PATHS = set()
+
+# 历史日期内存索引：{"db_path": 绝对路径, "by_url": {url: (sorted_dates)}, "entries": [(frozenset(bigrams), (sorted_dates)), ...]}
+_MEM_INDEX = {"db_path": None, "by_url": {}, "entries": []}
+
 
 def _connect():
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
+    path = os.path.abspath(DB_PATH)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    conn = sqlite3.connect(path)
     conn.row_factory = sqlite3.Row
-    conn.execute("""
-        CREATE TABLE IF NOT EXISTS items (
-            url TEXT PRIMARY KEY,
-            title TEXT NOT NULL,
-            source TEXT NOT NULL,
-            date TEXT NOT NULL,
-            first_seen TEXT NOT NULL,
-            last_seen TEXT NOT NULL,
-            importance INTEGER DEFAULT 3,
-            history_dates TEXT DEFAULT ''
-        )
-    """)
-    # 兼容旧表：添加 history_dates 列（如果不存在）
-    try:
-        conn.execute("ALTER TABLE items ADD COLUMN history_dates TEXT DEFAULT ''")
-    except Exception:
-        pass  # 列已存在
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_title ON items(title)")
-    conn.execute("CREATE INDEX IF NOT EXISTS idx_date ON items(date)")
-    conn.commit()
+    if path not in _INIT_PATHS:
+        conn.execute("""
+            CREATE TABLE IF NOT EXISTS items (
+                url TEXT PRIMARY KEY,
+                title TEXT NOT NULL,
+                source TEXT NOT NULL,
+                date TEXT NOT NULL,
+                first_seen TEXT NOT NULL,
+                last_seen TEXT NOT NULL,
+                importance INTEGER DEFAULT 3,
+                history_dates TEXT DEFAULT ''
+            )
+        """)
+        # 兼容旧表：添加 history_dates 列（如果不存在）
+        try:
+            conn.execute("ALTER TABLE items ADD COLUMN history_dates TEXT DEFAULT ''")
+        except Exception:
+            pass  # 列已存在
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_title ON items(title)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_date ON items(date)")
+        conn.commit()
+        _INIT_PATHS.add(path)
     return conn
+
+
+def _bigrams(text):
+    """返回文本小写形式的字符 bigram 集合"""
+    t = (text or "").lower()
+    if len(t) < 2:
+        return frozenset()
+    return frozenset(t[i:i + 2] for i in range(len(t) - 1))
+
+
+def _invalidate_cache():
+    """清空历史日期内存索引"""
+    _MEM_INDEX["db_path"] = None
+    _MEM_INDEX["by_url"] = {}
+    _MEM_INDEX["entries"] = []
+
+
+def _parse_dates(history_dates):
+    return tuple(sorted(d.strip() for d in history_dates.split(",") if d.strip()))
+
+
+def _ensure_mem_index():
+    """确保内存索引与当前 DB_PATH 一致，不一致时从 SQLite 构建"""
+    path = os.path.abspath(DB_PATH)
+    if _MEM_INDEX["db_path"] == path:
+        return
+    conn = _connect()
+    try:
+        rows = conn.execute(
+            "SELECT url, title, history_dates FROM items WHERE history_dates != ''"
+        ).fetchall()
+    finally:
+        conn.close()
+    by_url = {}
+    entries = []
+    for r in rows:
+        dates = _parse_dates(r["history_dates"] or "")
+        by_url[r["url"]] = dates
+        bg = _bigrams(r["title"])
+        if len(bg) > 0:
+            entries.append((bg, dates))
+    _MEM_INDEX["db_path"] = path
+    _MEM_INDEX["by_url"] = by_url
+    _MEM_INDEX["entries"] = entries
 
 
 def insert_items(items, date_str, importance_map=None):
@@ -78,6 +131,7 @@ def insert_items(items, date_str, importance_map=None):
             updated += 1
     conn.commit()
     conn.close()
+    _invalidate_cache()
     return inserted, updated
 
 
@@ -87,41 +141,24 @@ def find_previous_dates(url, title, current_date, limit=3):
     精确匹配 URL 的 history_dates 字段，或标题 Jaccard >= 0.6 的 history_dates。
     返回去重后的日期列表（降序，排除 current_date，最多 limit 个）。
     """
-    conn = _connect()
+    _ensure_mem_index()
     dates = set()
 
-    # 精确匹配 URL：查询该 URL 的 history_dates
-    row = conn.execute(
-        "SELECT history_dates FROM items WHERE url=?", (url,)
-    ).fetchone()
-    if row and row["history_dates"]:
-        for d in row["history_dates"].split(","):
-            d = d.strip()
-            if d and d < current_date:
-                dates.add(d)
+    # 精确匹配 URL
+    for d in _MEM_INDEX["by_url"].get(url, ()):
+        if d and d < current_date:
+            dates.add(d)
 
-    # 如果已经匹配到 limit 个，直接返回
-    if len(dates) >= limit:
-        conn.close()
-        return sorted(dates, reverse=True)[:limit]
-
-    # 模糊匹配标题：查询所有历史记录的 title 和 history_dates
-    rows = conn.execute(
-        "SELECT title, history_dates FROM items WHERE history_dates != ''"
-    ).fetchall()
-    conn.close()
-
-    title_lower = title.lower()
-    for r in rows:
-        if len(dates) >= limit:
-            break
-        if _jaccard(r["title"].lower(), title_lower) >= SIMILARITY_THRESHOLD:
-            # 将该记录的 history_dates 中早于 current_date 的日期加入结果
-            if r["history_dates"]:
-                for d in r["history_dates"].split(","):
-                    d = d.strip()
-                    if d and d < current_date:
-                        dates.add(d)
+    if len(dates) < limit:
+        # 模糊匹配标题：遍历内存 bigram 索引
+        target = _bigrams(title)
+        if target:
+            for bg, history in _MEM_INDEX["entries"]:
+                union = len(target | bg)
+                if union and len(target & bg) / union >= SIMILARITY_THRESHOLD:
+                    for d in history:
+                        if d and d < current_date:
+                            dates.add(d)
 
     return sorted(dates, reverse=True)[:limit]
 
@@ -147,6 +184,7 @@ def cleanup_old(days=90):
     conn.commit()
     deleted = cur.rowcount
     conn.close()
+    _invalidate_cache()
     if deleted:
         print(f"SQLite cleanup: 删除 {deleted} 条 {days} 天前的记录")
     return deleted
