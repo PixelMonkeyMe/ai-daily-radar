@@ -2,7 +2,7 @@
    依赖: 无。消费方: 全部页面。API 见底部 window.ADR；可变状态（sb/cache/currentUser 等）为模块私有。 */
 (function () {
   /* ── 版本号（唯一来源：升级 fav.js 时只改这里，build_site.py 构建时自动读取注入缓存破坏参数） ── */
-  var APP_VERSION = "3.3d-20";
+  var APP_VERSION = "3.3d-21";
 
   /* ── Supabase 配置 ── */
   var SUPABASE_URL = "https://bvhzexdluniqdwmsxaxw.supabase.co";
@@ -370,7 +370,7 @@
     dialog.setAttribute("autocomplete", "off");
     dialog.style.cssText = "background:var(--bg);border-radius:8px;padding:24px;max-width:500px;width:90%;max-height:80vh;overflow-y:auto;box-shadow:0 4px 12px rgba(0,0,0,0.15)";
 
-    var title = isNew ? "⭐ 收藏成功，补充上下文" : " 编辑收藏上下文";
+    var title = isNew ? "收藏成功，补充上下文" : "编辑收藏上下文";
     var html = '<h3 style="margin:0 0 16px;font-size:18px;color:var(--ink)">' + title + '</h3>';
     html += '<p style="color:var(--muted);font-size:12px;margin-bottom:16px"> 上下文用于后续生成会议弹药包，仅自己可见</p>';
 

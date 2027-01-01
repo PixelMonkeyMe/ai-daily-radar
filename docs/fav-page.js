@@ -162,35 +162,23 @@
       counts[c] = (counts[c] || 0) + 1;
     });
     var html = "";
-    var allActive = filterCategory === "" ? " style=\"background:var(--ink);color:var(--bg)\"" : "";
-    html += '<button class="fav-cat-tab" onclick="adrFilterCategory(\'\')"' + allActive + ' style="padding:4px 12px;border:1px solid var(--rule);border-radius:16px;font-size:13px;cursor:pointer;margin:2px;background:' + (filterCategory === "" ? "var(--ink)" : "var(--bg)") + ';color:' + (filterCategory === "" ? "var(--bg)" : "var(--body)") + '">全部(' + counts["全部"] + ')</button>';
+    var allCls = "fav-cat-tab" + (filterCategory === "" ? " active" : "");
+    html += '<button class="' + allCls + '" onclick="adrFilterCategory(\'\')">全部(' + counts["全部"] + ')</button>';
     ADR.CATEGORIES.forEach(function (cat) {
       var active = filterCategory === cat.name;
-      html += '<button class="fav-cat-tab" onclick="adrFilterCategory(\'' + cat.name + '\')" style="padding:4px 12px;border:1px solid var(--rule);border-radius:16px;font-size:13px;cursor:pointer;margin:2px;background:' + (active ? "var(--ink)" : "var(--bg)") + ';color:' + (active ? "var(--bg)" : "var(--body)") + '">' + cat.icon + ' ' + cat.name + '(' + (counts[cat.name] || 0) + ')</button>';
+      html += '<button class="fav-cat-tab' + (active ? " active" : "") + '" onclick="adrFilterCategory(\'' + cat.name + '\')">' + cat.icon + ' ' + cat.name + '(' + (counts[cat.name] || 0) + ')</button>';
     });
     /* 行业趋势（不在 ADR.CATEGORIES 数组里的默认分类） */
     var trendActive = filterCategory === "行业趋势";
-    html += '<button class="fav-cat-tab" onclick="adrFilterCategory(\'行业趋势\')" style="padding:4px 12px;border:1px solid var(--rule);border-radius:16px;font-size:13px;cursor:pointer;margin:2px;background:' + (trendActive ? "var(--ink)" : "var(--bg)") + ';color:' + (trendActive ? "var(--bg)" : "var(--body)") + '"> 行业趋势(' + (counts["行业趋势"] || 0) + ')</button>';
+    html += '<button class="fav-cat-tab' + (trendActive ? " active" : "") + '" onclick="adrFilterCategory(\'行业趋势\')">行业趋势(' + (counts["行业趋势"] || 0) + ')</button>';
     /* 「有备注」筛选（需求 1 修订：撤聚合区后的信息可达性补偿） */
     var noteCount = favs.filter(function (f) {
       var n = typeof f.context_note === "string" ? f.context_note.trim() : "";
       var tg = String(f.context_tags || "").split(",").some(function (x) { return x.trim(); });
       return n || tg;
     }).length;
-    html += '<button class="fav-cat-tab" onclick="adrFilterHasNote()" style="padding:4px 12px;border:1px solid ' +
-      (filterHasNote ? "var(--accent)" : "var(--rule)") + ';border-radius:16px;font-size:13px;cursor:pointer;margin:2px;background:' +
-      (filterHasNote ? "var(--accent)" : "var(--bg)") + ';color:' + (filterHasNote ? "var(--bg)" : "var(--body)") + '"> 有备注(' + noteCount + ')</button>';
+    html += '<button class="fav-cat-tab' + (filterHasNote ? " active" : "") + '" onclick="adrFilterHasNote()">有备注(' + noteCount + ')</button>';
     container.innerHTML = html;
-    /* 设计系统收编：剥掉内联样式与彩色 emoji，改由 .fav-cat-tab / .active 控制 */
-    var tabs = container.querySelectorAll(".fav-cat-tab");
-    for (var ti = 0; ti < tabs.length; ti++) {
-      var tb = tabs[ti];
-      var raw = tb.getAttribute("style") || "";
-      var isOn = raw.indexOf("var(--ink)") >= 0 || raw.indexOf("var(--accent)") >= 0;
-      tb.removeAttribute("style");
-      tb.className = "fav-cat-tab" + (isOn ? " active" : "");
-      tb.textContent = tb.textContent.replace(/[\u{1F300}-\u{1FAFF}\u{2700}-\u{27BF}]\uFE0F?/gu, "").replace(/^\s+/, "");
-    }
   }
 
   window.adrFilterHasNote = function () {
@@ -250,7 +238,7 @@
         html += '</ul>';
       }
       if (s.top_picks && s.top_picks.length) {
-        html += '<h4 style="color:var(--ink);margin:0 0 6px">⭐ 今日重点关注</h4>';
+        html += '<h4 style="color:var(--ink);margin:0 0 6px">今日重点关注</h4>';
         s.top_picks.forEach(function (p) {
           html += '<div style="margin:0 0 6px"><b>' + escapeHtml(p.title) + '</b><br><span style="color:#555;font-size:13.5px">' + escapeHtml(p.reason) + '</span></div>';
         });
@@ -261,7 +249,7 @@
         html += '<p style="margin:0 0 12px">' + escapeHtml(s.industry_use) + '</p>';
       }
       if (s.risks) {
-        html += '<h4 style="color:var(--ink);margin:0 0 6px">⚠️ 风险提示</h4>';
+        html += '<h4 style="color:var(--ink);margin:0 0 6px">风险提示</h4>';
         html += '<p style="margin:0">' + escapeHtml(s.risks) + '</p>';
       }
     }
