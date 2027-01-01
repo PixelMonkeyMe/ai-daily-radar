@@ -1,4 +1,4 @@
-"""机读用量账本：把每次 LLM 调用的 token 用量追加写入 docs/usage.tsv。
+"""机读用量账本：把每次 LLM 调用的 token 用量追加写入 data/usage.tsv。
 
 设计原则：
 - 只记录，不参与任何生成逻辑；写入失败绝不影响日报产出（整体 try/except 吞掉）。
@@ -41,7 +41,7 @@ PRICES = {
 def _ledger_path():
     # 仓库根 = scripts/ 的上一级；可用 USAGE_LEDGER_PATH 覆盖（测试/CI）
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    return os.environ.get("USAGE_LEDGER_PATH") or os.path.join(root, "docs", "usage.tsv")
+    return os.environ.get("USAGE_LEDGER_PATH") or os.path.join(root, "data", "usage.tsv")
 
 def _estimate_cost(model, tokens_in, tokens_out):
     p = PRICES.get(model)

@@ -71,6 +71,6 @@ jobs:
         run: |
           git config user.name "ai-daily-radar-bot"
           git config user.email "bot@users.noreply.github.com"
-          git add data/reports data/radar.db data/phase3_readiness.json docs docs/usage.tsv
+          git add data/reports data/phase3_readiness.json data/usage.tsv docs
           git commit -m "日报 $(date +%F)" || echo "无新内容，跳过提交"
           git push
