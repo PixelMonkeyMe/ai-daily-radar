@@ -98,6 +98,17 @@
       return;
     }
 
+    if (!ADR.isLoggedIn() || typeof ADR.getAccessToken !== "function") {
+      setResultText("var(--accent)", "请先登录后再使用时段 AI 分析");
+      return;
+    }
+
+    var token = await ADR.getAccessToken();
+    if (!token) {
+      setResultText("var(--accent)", "请先登录后再使用时段 AI 分析");
+      return;
+    }
+
     if (btn) { btn.disabled = true; btn.textContent = "分析中..."; }
     _setQuickBtnsDisabled(true);
     setResultText("var(--ink)", " 正在分析 " + startDate + " 至 " + endDate + " 的数据，请稍候（约 10-30 秒）...");
@@ -107,10 +118,18 @@
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "Authorization": "Bearer " + ADR.supabaseKey
+          "Authorization": "Bearer " + token,
+          "apikey": ADR.supabaseKey
         },
         body: JSON.stringify({ start_date: startDate, end_date: endDate })
       });
+
+      if (res.status === 401) {
+        if (btn) { btn.disabled = false; btn.textContent = "开始 AI 分析"; }
+        _setQuickBtnsDisabled(false);
+        setResultText("var(--accent)", "登录已过期，请重新登录后再试");
+        return;
+      }
 
       var data = await res.json();
 
