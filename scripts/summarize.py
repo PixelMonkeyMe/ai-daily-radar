@@ -26,6 +26,9 @@ KIMI_API_URL = "https://api.moonshot.cn/v1/chat/completions"
 QWEN_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "").strip()
 QWEN_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash")
 QWEN_API_URL = os.environ.get("DEEPSEEK_API_URL", "https://api.deepseek.com/v1/chat/completions")
+SUMMARY_API_KEY = QWEN_API_KEY
+SUMMARY_MODEL = QWEN_MODEL
+SUMMARY_API_URL = QWEN_API_URL
 
 # DeepSeek 配置（用于评分 / 总览综合 / 全量兜底，替换 Kimi）
 DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "").strip()
@@ -1088,11 +1091,12 @@ def main():
     llm_usage = None
     _CALLS.clear()          # 同一进程可能多次调用 main（A/B、测试），每次从零计
     if not has_qwen and not has_scorer:
-        print("未设置 QWEN_API_KEY 和 MOONSHOT_API_KEY，跳过 AI 解读，生成纯榜单报告")
+        print("未设置 DEEPSEEK_API_KEY / MOONSHOT_API_KEY，跳过 AI 解读，生成纯榜单报告")
         analyzed = None
         summary = None
     else:
-        raw = json.load(open(RAW, encoding="utf-8"))
+        with open(RAW, encoding="utf-8") as _f:
+            raw = json.load(_f)
         date_str = raw["fetched_at"][:10]
         items = [{"title": i["title"], "url": i["url"], "source": i["source"],
                   "description": i.get("description", ""), "extra": i.get("extra", "")}
@@ -1134,8 +1138,8 @@ def main():
                 print("  否定断言检查失败（不阻塞出报）:", e)
 
         if has_qwen:
-            # Step 1: Qwen 生成摘要字段（不含 importance）
-            print("Step 1: Qwen 生成摘要...")
+            # Step 1: DeepSeek 生成摘要字段（不含 importance）
+            print("Step 1: DeepSeek 生成摘要...")
             chunk = 18
             qwen_results = []
             # 依据充分：提示词与请求体保持原样，不改一个字
@@ -1155,7 +1159,7 @@ def main():
                     else:
                         print(f"  薄依据第 {i // chunk + 1} 批 Qwen 摘要失败")
             if qwen_results:
-                print(f"  Qwen 完成 {len(qwen_results)} 条摘要")
+                print(f"  摘要生成完成 {len(qwen_results)} 条")
                 analyzed = _merge_in_input_order(items, qwen_results)
                 _enforce(analyzed)
             else:
@@ -1180,7 +1184,7 @@ def main():
                     a["importance"] = hit.get("importance", 3) if hit else 3
                     a["maturity"] = hit.get("maturity", "B") if hit else "B"
                 url_hits = sum(1 for a in analyzed if score_by_url.get(a.get("url", "")))
-                print(f"  Kimi 完成 {len(scores)} 条评分（url 匹配 {url_hits}/{len(analyzed)}）")
+                print(f"  评分完成 {len(scores)} 条（url 匹配 {url_hits}/{len(analyzed)}）")
             else:
                 print("  Kimi 评分失败，使用默认 importance=3, maturity=B")
                 for a in analyzed:
@@ -1220,7 +1224,8 @@ def main():
                  u["totals"]["out"], u["totals"]["reasoning"]))
         llm_usage = u
 
-    raw = json.load(open(RAW, encoding="utf-8"))
+    with open(RAW, encoding="utf-8") as _f:
+        raw = json.load(_f)
     date_str = raw["fetched_at"][:10]
     os.makedirs(OUT_DIR, exist_ok=True)
 
