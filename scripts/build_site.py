@@ -3,7 +3,7 @@ import glob
 import html
 import re
 
-_COLOR_EMOJI = re.compile(r"[🌀-🫿✀-➿]️?")
+_COLOR_EMOJI = re.compile(r"[\U0001F300-\U0001FAFF\u26A0\u26A1\u2700-\u27BF\u2B50]\ufe0f?")
 import json
 import os
 import sys
