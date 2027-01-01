@@ -81,7 +81,8 @@ class TestUsageInReport(unittest.TestCase):
             (S.RAW, S.OUT_DIR, S._post_json, S.QWEN_API_KEY,
              S.DEEPSEEK_API_KEY, S.KIMI_API_KEY, S.LLM_PROVIDER) = orig
 
-        rep = json.load(open(os.path.join(tmp, "reports", "2026-12-01.json"), encoding="utf-8"))
+        with open(os.path.join(tmp, "reports", "2026-12-01.json"), encoding="utf-8") as f:
+            rep = json.load(f)
         u = rep["llm_usage"]
         self.assertEqual(u["totals"]["calls"], 3)          # 摘要 + 评分 + 综合
         roles = {c["role"] for c in u["calls"]}

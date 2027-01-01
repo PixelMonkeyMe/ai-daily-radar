@@ -4,42 +4,11 @@
 
 ---
 
-## 🎯 **ECC Skills 强制使用规则**
-
-本项目已安装 **ECC (Enhanced Claude Code)** 系统（294k stars），所有开发任务**必须优先使用 ECC Skills**：
-
-### **核心 ECC Skills（强制）**
-
-| Skill | 用途 | 使用时机 |
-|-------|------|----------|
-| **continuous-learning-v2** | 项目记忆和学习 | 会话开始/结束时 |
-| **delivery-gate** | 交付质量门禁 | 提交前必用 |
-| **verification-loop** | 验证循环 | 每次修改后 |
-| **tdd-workflow** | TDD 工作流 | 开发新功能时 |
-| **agent-self-evaluation** | 自我评估 | 定期执行 |
-
-### **使用命令**
-
-```bash
-/ecc:continuous-learning    # 管理项目记忆
-/ecc:delivery-gate          # 质量门禁检查
-/ecc:verification-loop      # 验证修改
-/ecc:tdd-workflow           # TDD 开发
-/ecc:agent-self-evaluation  # 自我评估
-/ecc:codebase-onboarding    # 代码分析
-```
-
-### **强制规则**
-
-1. ✅ **所有功能开发必须使用 ECC skills** - 不是可选的！
-2. ✅ **提交前必须执行 delivery-gate** - 确保质量
-3. ✅ **每次修改后执行 verification-loop** - 确保正确性
-4. ✅ **会话开始/结束使用 continuous-learning** - 管理记忆
-5. ✅ **遵循 PM→QA→Dev→Fix→Ship workflow** - 结合 ECC skills
-
----
-
 ## 📜 **项目开发规则（强制执行）**
+
+> 本项目后续任务默认走 chief-flow 流程（除非用户特别说明）。
+
+规则细则见 `docs/rules/`，核心索引与铁律见 `CLAUDE.md`。
 
 ### **规则 1：Workflow 流程必须严格执行**
 
@@ -135,7 +104,7 @@ Git commit 前必须确认：
 ## 🔧 **技术栈**
 
 - **数据抓取**：Python 脚本（scripts/fetch_sources.py）
-- **AI 处理**：Qwen 摘要 + Kimi 评分（scripts/summarize.py）
+- **AI 处理**：DeepSeek（deepseek-flash，scripts/summarize.py）
 - **网站构建**：Python 静态站点生成（scripts/build_site.py）
 - **数据库**：Supabase（PostgreSQL + 身份认证）
 - **部署**：GitHub Pages + GitHub Actions
@@ -153,9 +122,11 @@ Git commit 前必须确认：
 ├── docs/                 # 静态网站文件
 │   ├── index.html        # 最新日报
 │   ├── favorites.html    # 收藏夹页面
-│   └── fav.js            # 收藏夹核心逻辑
+│   ├── fav.js            # 收藏夹核心逻辑
+│   └── rules/            # 规则细则（工程基础 / 流程 / 检查清单等）
 ├── data/                 # 数据存储
-│   └── reports/          # 每日报告 JSON
+│   ├── reports/          # 每日报告 JSON
+│   └── usage.tsv         # 用量台账
 └── .github/workflows/    # GitHub Actions 配置
     └── daily.yml         # 每日自动运行
 ```
