@@ -38,8 +38,8 @@ def _read_favjs_version():
     """从 docs/fav-core.js 读取 APP_VERSION 作为唯一版本来源（消除双写）"""
     fav_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "fav-core.js")
     try:
-        m = re.search(r'APP_VERSION\s*=\s*"([^"]+)"',
-                      open(fav_path, encoding="utf-8").read())
+        with open(fav_path, encoding="utf-8") as _f:
+            m = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', _f.read())
         if m:
             return m.group(1)
     except OSError:
