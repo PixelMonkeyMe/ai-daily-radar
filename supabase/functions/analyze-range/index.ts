@@ -11,22 +11,74 @@ Deno.serve(async (req) => {
     return new Response('ok', { headers: corsHeaders })
   }
 
+  // JWT 鉴权
+  const authHeader = req.headers.get('Authorization')
+  const token = authHeader && authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : ''
+  if (!token) {
+    return new Response(JSON.stringify({ success: false, error: 'Unauthorized: 请先登录' }), {
+      status: 401,
+      headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+    })
+  }
+
   try {
     const { start_date, end_date, model } = await req.json()
 
     if (!start_date || !end_date) {
-      throw new Error('start_date and end_date are required')
+      return new Response(JSON.stringify({ success: false, error: 'start_date and end_date are required' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
+    // 日期参数校验：格式、顺序、跨度上限（UTC 日期差 <= 120 天）
+    const datePattern = /^\d{4}-\d{2}-\d{2}$/
+    if (!datePattern.test(start_date) || !datePattern.test(end_date)) {
+      return new Response(JSON.stringify({ success: false, error: '日期格式必须为 YYYY-MM-DD' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    if (start_date > end_date) {
+      return new Response(JSON.stringify({ success: false, error: 'start_date 不能晚于 end_date' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    const startMs = Date.parse(`${start_date}T00:00:00Z`)
+    const endMs = Date.parse(`${end_date}T00:00:00Z`)
+    if (Number.isNaN(startMs) || Number.isNaN(endMs)) {
+      return new Response(JSON.stringify({ success: false, error: '日期无效' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+    const spanDays = Math.round((endMs - startMs) / 86400000)
+    if (spanDays > 120) {
+      return new Response(JSON.stringify({ success: false, error: '日期跨度不能超过 120 天' }), {
+        status: 400,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
     }
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL')!
     const supabaseKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
-    const kimiApiKey = Deno.env.get('kimi_api_key') || ''
+    const deepseekApiKey = Deno.env.get('deepseek_api_key') || Deno.env.get('DEEPSEEK_API_KEY') || ''
     const qwenApiKey = Deno.env.get('qwen_api_key') || ''
 
-    // 模型选择：默认 kimi，支持 qwen
-    const useModel = model || 'kimi'
+    // 模型选择：默认 deepseek，支持 qwen 回退
+    const useModel = model || 'deepseek'
 
     const supabase = createClient(supabaseUrl, supabaseKey)
+
+    // 校验用户 JWT
+    const { data: userData, error: authError } = await supabase.auth.getUser(token)
+    if (authError || !userData?.user) {
+      return new Response(JSON.stringify({ success: false, error: 'Unauthorized: 请先登录' }), {
+        status: 401,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
 
     // Check cache first (cache_key 包含模型标识，避免模型切换后命中旧缓存)
     const cacheKey = `${useModel}_${start_date}_${end_date}`
@@ -90,7 +142,7 @@ ${JSON.stringify(itemsSummary, null, 2)}
 
 请用中文回答，格式清晰，重点突出。`
 
-    // Call AI API (Kimi or Qwen)
+    // Call AI API (DeepSeek 默认，Qwen 可选回退)
     let apiResponse: Response
     if (useModel === 'qwen') {
       if (!qwenApiKey) throw new Error('qwen_api_key not configured')
@@ -111,22 +163,21 @@ ${JSON.stringify(itemsSummary, null, 2)}
         throw new Error(`Qwen API error: ${apiResponse.status} - ${errText}`)
       }
     } else {
-      if (!kimiApiKey) throw new Error('kimi_api_key not configured')
-      apiResponse = await fetch('https://api.moonshot.cn/v1/chat/completions', {
+      if (!deepseekApiKey) throw new Error('deepseek_api_key not configured')
+      apiResponse = await fetch('https://api.deepseek.com/v1/chat/completions', {
         method: 'POST',
         headers: {
-          'Authorization': `Bearer ${kimiApiKey}`,
+          'Authorization': `Bearer ${deepseekApiKey}`,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          model: 'kimi-k2.6',
+          model: 'deepseek-flash',
           messages: [{ role: 'user', content: prompt }],
-          temperature: 1,
         }),
       })
       if (!apiResponse.ok) {
         const errText = await apiResponse.text()
-        throw new Error(`Kimi API error: ${apiResponse.status} - ${errText}`)
+        throw new Error(`DeepSeek API error: ${apiResponse.status} - ${errText}`)
       }
     }
 
