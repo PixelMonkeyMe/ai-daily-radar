@@ -32,3 +32,5 @@ state.json
 .claude/rsi/state.json
 .claude/rsi/_testbin/
 .claude/rsi/__pycache__/
+
+data/radar.db
