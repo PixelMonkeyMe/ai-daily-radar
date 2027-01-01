@@ -2,7 +2,7 @@
    依赖: 无。消费方: 全部页面。API 见底部 window.ADR；可变状态（sb/cache/currentUser 等）为模块私有。 */
 (function () {
   /* ── 版本号（唯一来源：升级 fav.js 时只改这里，build_site.py 构建时自动读取注入缓存破坏参数） ── */
-  var APP_VERSION = "3.3d-19";
+  var APP_VERSION = "3.3d-20";
 
   /* ── Supabase 配置 ── */
   var SUPABASE_URL = "https://bvhzexdluniqdwmsxaxw.supabase.co";
@@ -22,7 +22,8 @@
     catch (e) { return []; }
   }
   function localSave(favs) {
-    localStorage.setItem(KEY, JSON.stringify(favs));
+    try { localStorage.setItem(KEY, JSON.stringify(favs)); }
+    catch (e) { try { console.warn("[fav] localSave failed:", e); } catch (_) {} }
   }
   function rowToFav(r) {
     /* 始终用 autoCategorize 计算分类，不依赖数据库默认值（旧数据全是 '行业趋势'） */
@@ -72,7 +73,7 @@
   var CATEGORIES = [
     { name: "工具/框架", icon: "", kw: ["github","框架","工具","sdk","cli","部署","开源","库","plugin","插件","vscode","docker","api","前端","后端","web"] },
     { name: "模型/算法", icon: "", kw: ["模型","llm","算法","huggingface","推理","训练","fine-tun","gpt","transformer","embedding","量化","蒸馏","token"] },
-    { name: "灵感/案例", icon: "", kw: ["product hunt","案例","应用","产品","创意","设计","灵感","project","产品"] },
+    { name: "灵感/案例", icon: "", kw: ["product hunt","案例","应用","产品","创意","设计","灵感","project"] },
     { name: "学习/方法", icon: "", kw: ["教程","方法","论文","研究","评测","学术","benchmark","survey","指南","课程","学习","arxiv"] }
   ];
   function autoCategorize(source, title, brief) {
@@ -98,6 +99,18 @@
   }
   /* ── 认证相关 ── */
   function isLoggedIn() { return !!currentUser; }
+
+  async function getAccessToken() {
+    try {
+      if (sb && sb.auth && sb.auth.getSession) {
+        var res = await sb.auth.getSession();
+        return (res && res.data && res.data.session && res.data.session.access_token) || null;
+      }
+      return null;
+    } catch (e) {
+      return null;
+    }
+  }
 
   async function checkAuth() {
     try {
@@ -1384,6 +1397,7 @@
       supabaseUrl: SUPABASE_URL,
       supabaseKey: SUPABASE_KEY,
       isLoggedIn: isLoggedIn,
+      getAccessToken: getAccessToken,
       load: load,
       isFav: isFav,
       autoCategorize: autoCategorize,
