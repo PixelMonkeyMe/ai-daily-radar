@@ -90,6 +90,20 @@
       return;
     }
     var favs = ADR.load();
+    var status = ADR.cloudStatus();
+    var syncNotice = "";
+    if (status === "loading" || status === "error") {
+      syncNotice = status === "loading"
+        ? '<p role="status">正在加载云端收藏…</p>'
+        : '<p role="status">云端收藏加载失败。<button type="button" onclick="ADR.reloadFavorites()">重试</button></p>';
+      if (!favs.length) {
+        list.innerHTML = syncNotice;
+        var emptyCount = document.getElementById("fav-count");
+        if (emptyCount) emptyCount.textContent = "";
+        renderCategoryTabs([]);
+        return;
+      }
+    }
     /* 确保每条收藏都有分类（兼容旧数据） */
     favs.forEach(function (f) {
       if (!f.c) f.c = ADR.autoCategorize(f.s || "", f.t || "", f.b || "");
@@ -137,7 +151,7 @@
     if (sortEl) sortEl.textContent = sortDesc ? "按日期：新 → 旧" : "按日期：旧 → 新";
     var countEl = document.getElementById("fav-count");
     if (countEl) countEl.textContent = "共 " + favs.length + " 条收藏" + (q ? "，匹配 " + items.length + " 条" : "");
-    list.innerHTML = "";
+    list.innerHTML = syncNotice;
     if (!items.length) {
       var p = document.createElement("p");
       p.style.cssText = "color:var(--muted);font-size:14px;margin:12px 0";

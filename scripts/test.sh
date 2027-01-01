@@ -218,7 +218,7 @@ echo "▸ 期次片段与日期索引检查"
 IDX_JSON=$(grep -o 'window.__ADR_ISSUES=\[[^]]*\]' "$ROOT/docs/index.html" 2>/dev/null | head -1 | sed 's/^window.__ADR_ISSUES=//')
 if [ -n "$IDX_JSON" ]; then
   pass "index.html 内联期次索引存在"
-  IDX_DATES=$(echo "$IDX_JSON" | grep -o '[0-9]\{4\}-[0-9]\{2\}-[0-9]\{2\}')
+  IDX_DATES=$(printf '%s' "$IDX_JSON" | python -c 'import json, sys; print("\n".join(issue["date"] for issue in json.load(sys.stdin)))' | tr -d '\r')
   IDX_COUNT=$(echo "$IDX_DATES" | wc -l | tr -d ' ')
   UNIQ_COUNT=$(echo "$IDX_DATES" | sort -u | wc -l | tr -d ' ')
   if [ "$IDX_COUNT" -eq "$UNIQ_COUNT" ]; then

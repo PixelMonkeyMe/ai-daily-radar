@@ -1,4 +1,4 @@
-"""调用 DeepSeek 生成摘要 + 评分，把 raw.json 变成 report.json"""
+"""调用 DeepSeek Flash 生成摘要、评分和总览，把 raw.json 变成 report.json"""
 import json
 import os
 import re
@@ -12,53 +12,12 @@ BASE = os.path.join(os.path.dirname(__file__), "..")
 RAW = os.path.join(BASE, "data", "raw.json")
 OUT_DIR = os.path.join(BASE, "data", "reports")
 
-# Kimi 配置（仅用于 importance 评分）
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-KIMI_API_KEY = os.environ.get("MOONSHOT_API_KEY", "").strip()
-# 2026-12-03 迁移（Kimi model_retirement：K2 系列 2026-12 月底全部下线，含 k2.6/k2.7-code）。
-# K3.1 Pro 始终开启思考模式，旧参数 thinking:{type:disabled} 不再可用，改用 reasoning_effort。
-# 回滚方式：把默认值改回 "kimi-k2.6" 并恢复 thinking 参数，或设 KIMI_MODEL=kimi-k2.6。
-KIMI_MODEL = os.environ.get("KIMI_MODEL", "kimi-k3.1-pro")
-KIMI_API_URL = "https://api.moonshot.cn/v1/chat/completions"
-
-# 摘要生成（2026-12-18 用户决定只保留 DeepSeek：原 Qwen 摘要改走 DeepSeek）
-# 下游沿用 QWEN_* 变量名，值复用 DEEPSEEK_* 连接/模型，避免动主流程。
-QWEN_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "").strip()
-QWEN_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash")
-QWEN_API_URL = os.environ.get("DEEPSEEK_API_URL", "https://api.deepseek.com/v1/chat/completions")
-SUMMARY_API_KEY = QWEN_API_KEY
-SUMMARY_MODEL = QWEN_MODEL
-SUMMARY_API_URL = QWEN_API_URL
-
-# DeepSeek 配置（用于评分 / 总览综合 / 全量兜底，替换 Kimi）
 DEEPSEEK_API_KEY = os.environ.get("DEEPSEEK_API_KEY", "").strip()
-# DeepSeek 计费范围（2026-12 核对）：只调用 chat/completions，请求体仅 model + messages，
-#   **不使用** Search API(¥5/千次)、Fetch API(¥5/千次)、文件解析/OCR(¥1.5/千页)。
-#   本项目的抓取（量子位正文、HF 模型卡、GitHub API）全部走自己的 urllib，不产生 DS 费用。
-#   因此成本只有三项：输入 token + 输出 token + reasoning token（按输出价）。
-#   若将来引入 DS 的联网/搜索工具，务必同时更新成本核算与 scripts/cost_report.py。
-DEEPSEEK_MODEL = os.environ.get("DEEPSEEK_MODEL", "deepseek-flash")
+DEEPSEEK_MODEL = "deepseek-flash"
 DEEPSEEK_API_URL = os.environ.get(
     "DEEPSEEK_API_URL", "https://api.deepseek.com/v1/chat/completions")
 
-# 评分器选谁：显式 LLM_PROVIDER 优先；否则有 DeepSeek 用 DeepSeek，再否则 Kimi。
-# 一键回滚：设 LLM_PROVIDER=kimi（或去掉 DEEPSEEK_API_KEY）。
-LLM_PROVIDER = os.environ.get("LLM_PROVIDER", "").strip().lower()
-
-
-def scorer_config():
-    """返回当前评分器配置 dict；都没有则 None。"""
-    p = LLM_PROVIDER
-    if p not in ("kimi", "deepseek"):
-        p = "deepseek" if DEEPSEEK_API_KEY else ("kimi" if KIMI_API_KEY else "")
-    if p == "deepseek":
-        return {"provider": "deepseek", "label": "deepseek", "model": DEEPSEEK_MODEL,
-                "url": DEEPSEEK_API_URL, "key": DEEPSEEK_API_KEY, "extra": {}}
-    if p == "kimi":
-        # K3.1 始终思考，不再传 thinking 参数
-        return {"provider": "kimi", "label": "kimi", "model": KIMI_MODEL,
-                "url": KIMI_API_URL, "key": KIMI_API_KEY, "extra": {}}
-    return None
 
 # ─── 用量记账 ────────────────────────────────────────────────
 # 旧实现只累加两个计数器，而且日志在「总览综合」之前打印 → 综合那一次调用永远不计数。
@@ -172,8 +131,8 @@ VENDOR_SOURCES = (
 _TOKEN_STOP = {"the", "and", "for", "with", "from", "that", "this", "new", "how",
                "why", "what", "you", "your", "app", "api", "llm", "ai", "a", "an"}
 
-# Qwen 摘要生成提示词（不含 importance，由 Kimi 单独评分）
-QWEN_SUMMARY_PROMPT = """你是一位资深的 AI 与开源技术分析师，服务对象是一位【完全不懂编程】的用户。
+# 摘要提示词（importance 由评分阶段补充）
+SUMMARY_PROMPT = """你是一位资深的 AI 与开源技术分析师，服务对象是一位【完全不懂编程】的用户。
 
 【用户背景】
 - 行业：中国智慧交通（含智慧高速）、智慧消防
@@ -199,8 +158,8 @@ QWEN_SUMMARY_PROMPT = """你是一位资深的 AI 与开源技术分析师，服
 - 所有解读用简体中文，语气中立，不吹不黑
 - 评估要有依据，不确定就说不确定"""
 
-# Kimi importance + maturity 评分提示词
-KIMI_SCORE_PROMPT = """你是一位资深的 AI 与开源技术分析师。
+# importance + maturity 评分提示词
+SCORE_PROMPT = """你是一位资深的 AI 与开源技术分析师。
 【用户背景】行业：中国智慧交通（含智慧高速）、智慧消防、施工成本管控。身份：业务/管理人员，非技术人员。
 
 【任务】
@@ -294,16 +253,16 @@ def _with_date(prompt, date_str):
     return prompt + "\n\n" + date_context(date_str)
 
 
-def call_qwen_summary(items, date_str="", retries=2):
-    """Qwen 生成摘要字段（不含 importance）"""
+def call_summary(items, date_str="", retries=2):
+    """生成摘要字段（不含 importance）"""
     payload = {
-        "model": QWEN_MODEL,
+        "model": DEEPSEEK_MODEL,
         "messages": [
-            {"role": "system", "content": _with_date(QWEN_SUMMARY_PROMPT, date_str)},
+            {"role": "system", "content": _with_date(SUMMARY_PROMPT, date_str)},
             {"role": "user", "content": "请解读以下资讯：\n" + json.dumps(items, ensure_ascii=False)},
         ],
     }
-    return _post_json(QWEN_API_URL, QWEN_API_KEY, payload, label="qwen")
+    return _post_json(DEEPSEEK_API_URL, DEEPSEEK_API_KEY, payload, label="deepseek")
 
 
 # 薄依据专用提示词：不请求 industry_use / capability，且明确限制在「来源写了的事实」内。
@@ -330,16 +289,16 @@ THIN_SUMMARY_PROMPT = """你是一位资深的 AI 技术编辑，服务对象是
 - 只输出 JSON 数组本身，不要用 markdown 代码块包裹，不要任何其他文字"""
 
 
-def call_qwen_summary_thin(items, date_str="", retries=2):
+def call_summary_thin(items, date_str="", retries=2):
     """薄依据条目单独调用：请求的字段里没有 industry_use / capability"""
     payload = {
-        "model": QWEN_MODEL,
+        "model": DEEPSEEK_MODEL,
         "messages": [
             {"role": "system", "content": _with_date(THIN_SUMMARY_PROMPT, date_str)},
             {"role": "user", "content": "请解读以下资讯：\n" + json.dumps(items, ensure_ascii=False)},
         ],
     }
-    return _post_json(QWEN_API_URL, QWEN_API_KEY, payload, label="qwen")
+    return _post_json(DEEPSEEK_API_URL, DEEPSEEK_API_KEY, payload, label="deepseek")
 
 
 # 场景编造标记：出现这些词，说明模型在补「具体怎么用」，薄依据下不允许保留
@@ -1012,40 +971,28 @@ def _merge_in_input_order(items, results):
     return ordered + left if ordered else results
 
 
-def _scorer_payload(cfg, system, user):
-    """按 provider 拼 payload：Kimi 支持 reasoning_effort，DeepSeek 不带未知字段。"""
-    payload = {"model": cfg["model"],
-               "messages": [{"role": "system", "content": system},
-                            {"role": "user", "content": user}]}
-    if cfg["provider"] == "kimi":
-        payload["reasoning_effort"] = "low"
-    return payload
+def _scorer_payload(system, user):
+    return {"model": DEEPSEEK_MODEL,
+            "messages": [{"role": "system", "content": system},
+                         {"role": "user", "content": user}]}
 
 
-def call_scorer_score(items, date_str="", retries=2):
-    """importance 评分（DeepSeek 或 Kimi，由 scorer_config() 决定）"""
-    cfg = scorer_config()
-    if not cfg:
-        return None
-    payload = _scorer_payload(cfg, _with_date(KIMI_SCORE_PROMPT, date_str),
+def call_scorer_score(items, date_str, retries=2):
+    payload = _scorer_payload(_with_date(SCORE_PROMPT, date_str),
                               "请评分以下资讯：\n" + json.dumps(items, ensure_ascii=False))
-    return _post_json(cfg["url"], cfg["key"], payload, label=cfg["label"])
+    return _post_json(DEEPSEEK_API_URL, DEEPSEEK_API_KEY, payload, label="deepseek")
 
 
 def call_scorer_synthesis(items, date_str, retries=2):
-    """今日总结（DeepSeek 或 Kimi）"""
-    cfg = scorer_config()
-    if not cfg:
-        return None
-    payload = {"model": cfg["model"],
+    payload = {"model": DEEPSEEK_MODEL,
                "messages": [{"role": "user", "content":
                              SYNTHESIS_PROMPT.format(date=date_str, count=len(items))
                              + "\n\n【今日资讯清单】\n"
                              + json.dumps(items, ensure_ascii=False)}]}
-    if cfg["provider"] == "kimi":
-        payload["reasoning_effort"] = "low"
-    return _post_json(cfg["url"], cfg["key"], payload, label=cfg["label"])
-_KIMI_FULL_PROMPT = """你是一位资深的 AI 与开源技术分析师，服务对象是一位【完全不懂编程】的用户。
+    return _post_json(DEEPSEEK_API_URL, DEEPSEEK_API_KEY, payload, label="deepseek")
+
+
+_FULL_PROMPT = """你是一位资深的 AI 与开源技术分析师，服务对象是一位【完全不懂编程】的用户。
 
 【用户背景】
 - 行业：中国智慧交通（含智慧高速）、智慧消防
@@ -1074,24 +1021,18 @@ _KIMI_FULL_PROMPT = """你是一位资深的 AI 与开源技术分析师，服�
 
 
 def _call_scorer_full(items, date_str="", retries=2):
-    """全量解读（仅 fallback：没有 Qwen 时）"""
-    cfg = scorer_config()
-    if not cfg:
-        return None
-    payload = _scorer_payload(cfg, _with_date(_KIMI_FULL_PROMPT, date_str),
+    """摘要全部失败时，尝试一并生成摘要和评分。"""
+    payload = _scorer_payload(_with_date(_FULL_PROMPT, date_str),
                               "请解读以下资讯：\n" + json.dumps(items, ensure_ascii=False))
-    return _post_json(cfg["url"], cfg["key"], payload, label=cfg["label"])
+    return _post_json(DEEPSEEK_API_URL, DEEPSEEK_API_KEY, payload, label="deepseek")
 
 
 def main():
-    has_qwen = bool(QWEN_API_KEY)
-    SCORER = scorer_config()
-    has_scorer = SCORER is not None
-
+    pipeline_ver = "none"
     llm_usage = None
-    _CALLS.clear()          # 同一进程可能多次调用 main（A/B、测试），每次从零计
-    if not has_qwen and not has_scorer:
-        print("未设置 DEEPSEEK_API_KEY / MOONSHOT_API_KEY，跳过 AI 解读，生成纯榜单报告")
+    _CALLS.clear()
+    if not DEEPSEEK_API_KEY:
+        print("未设置 DEEPSEEK_API_KEY，生成纯榜单报告")
         analyzed = None
         summary = None
     else:
@@ -1103,7 +1044,7 @@ def main():
                  for i in raw["items"]]
 
         analyzed = None
-        # 依据厚薄索引：薄的一次性算出来，两个分支（Qwen / Kimi 兜底）共用
+        # 摘要与全量兜底路径共用依据厚薄索引
         thin_urls, thin_titles = thin_index(items)
         thin_items = [it for it in items if is_thin_evidence(it.get("description"))]
         suf_items = [it for it in items if not is_thin_evidence(it.get("description"))]
@@ -1120,7 +1061,7 @@ def main():
         def _enforce(an):
             """物理约束：薄依据清空行业价值/能力；否定性断言先核验再处置。
 
-            两条生成路径（Qwen / Kimi 兜底）共用，避免只堵一边。
+            摘要与全量兜底路径共用。
             """
             if not an:
                 return
@@ -1137,38 +1078,37 @@ def main():
             except Exception as e:
                 print("  否定断言检查失败（不阻塞出报）:", e)
 
-        if has_qwen:
-            # Step 1: DeepSeek 生成摘要字段（不含 importance）
-            print("Step 1: DeepSeek 生成摘要...")
-            chunk = 18
-            qwen_results = []
-            # 依据充分：提示词与请求体保持原样，不改一个字
-            for i in range(0, len(suf_items), chunk):
-                part = call_qwen_summary(suf_items[i:i + chunk], date_str)
-                if part:
-                    qwen_results.extend(part)
-                else:
-                    print(f"  第 {i // chunk + 1} 批 Qwen 摘要失败")
-            # 依据过薄：换成不请求 industry_use / capability 的提示词
-            if thin_items:
-                print(f"  依据过薄 {len(thin_items)} 条，走受限提示词")
-                for i in range(0, len(thin_items), chunk):
-                    part = call_qwen_summary_thin(thin_items[i:i + chunk], date_str)
-                    if part:
-                        qwen_results.extend(part)
-                    else:
-                        print(f"  薄依据第 {i // chunk + 1} 批 Qwen 摘要失败")
-            if qwen_results:
-                print(f"  摘要生成完成 {len(qwen_results)} 条")
-                analyzed = _merge_in_input_order(items, qwen_results)
-                _enforce(analyzed)
+        # Step 1: 生成摘要字段（不含 importance）
+        print("Step 1: DeepSeek 生成摘要...")
+        chunk = 18
+        summary_results = []
+        # 依据充分的条目使用完整摘要提示词。
+        for i in range(0, len(suf_items), chunk):
+            part = call_summary(suf_items[i:i + chunk], date_str)
+            if part:
+                summary_results.extend(part)
             else:
-                analyzed = None
+                print(f"  第 {i // chunk + 1} 批 DeepSeek 摘要失败")
+        # 依据过薄：换成不请求 industry_use / capability 的提示词
+        if thin_items:
+            print(f"  依据过薄 {len(thin_items)} 条，走受限提示词")
+            for i in range(0, len(thin_items), chunk):
+                part = call_summary_thin(thin_items[i:i + chunk], date_str)
+                if part:
+                    summary_results.extend(part)
+                else:
+                    print(f"  薄依据第 {i // chunk + 1} 批 DeepSeek 摘要失败")
+        if summary_results:
+            print(f"  DeepSeek 完成 {len(summary_results)} 条摘要")
+            analyzed = _merge_in_input_order(items, summary_results)
+            _enforce(analyzed)
+        else:
+            analyzed = None
 
-        if has_scorer and analyzed:
-            # Step 2: Kimi 评分 importance + maturity
-            print("Step 2: %s 评分 importance + maturity..."
-                  % (SCORER or {}).get("provider", "kimi"))
+        if analyzed:
+            pipeline_ver = "split"
+            # Step 2: DeepSeek 评分 importance + maturity
+            print("Step 2: DeepSeek 评分 importance + maturity...")
             score_items = [{"title": a["title"], "url": a.get("url", ""),
                             "source": a.get("source", ""),
                             "brief": a.get("brief", ""),
@@ -1184,25 +1124,27 @@ def main():
                     a["importance"] = hit.get("importance", 3) if hit else 3
                     a["maturity"] = hit.get("maturity", "B") if hit else "B"
                 url_hits = sum(1 for a in analyzed if score_by_url.get(a.get("url", "")))
-                print(f"  评分完成 {len(scores)} 条（url 匹配 {url_hits}/{len(analyzed)}）")
+                print(f"  DeepSeek 完成 {len(scores)} 条评分（url 匹配 {url_hits}/{len(analyzed)}）")
             else:
-                print("  Kimi 评分失败，使用默认 importance=3, maturity=B")
+                print("  DeepSeek 评分失败，使用默认 importance=3, maturity=B")
                 for a in analyzed:
                     a.setdefault("importance", 3)
                     a.setdefault("maturity", "B")
-        elif has_scorer and not analyzed:
-            # 无 Qwen 时，Kimi 做全量解读（兼容旧逻辑）
-            print("Step 1 (fallback): Kimi 全量解读...")
+        else:
+            # 分批摘要全部失败时，尝试全量解读。
+            print("Step 1 (fallback): DeepSeek 全量解读...")
             chunk = 18
-            kimi_results = []
+            full_results = []
             for i in range(0, len(items), chunk):
                 part = _call_scorer_full(items[i:i + chunk], date_str)
                 if part:
-                    kimi_results.extend(part)
+                    full_results.extend(part)
                 else:
-                    print(f"  第 {i // chunk + 1} 批 Kimi 全量解读失败")
-            analyzed = kimi_results if kimi_results else None
-            _enforce(analyzed)
+                    print(f"  第 {i // chunk + 1} 批 DeepSeek 全量解读失败")
+            analyzed = full_results or None
+            if analyzed:
+                pipeline_ver = "deepseek_full"
+                _enforce(analyzed)
 
 
         if analyzed:
@@ -1228,14 +1170,6 @@ def main():
         raw = json.load(_f)
     date_str = raw["fetched_at"][:10]
     os.makedirs(OUT_DIR, exist_ok=True)
-
-    # pipeline 版本标记：用于 Phase 3 就绪度检测区分不同评分架构的数据
-    if has_qwen and analyzed:
-        pipeline_ver = "split"      # 方案C: Qwen摘要 + Kimi评分
-    elif has_scorer and analyzed:
-        pipeline_ver = "kimi_full"  # 旧架构: Kimi 全量解读
-    else:
-        pipeline_ver = "none"       # 无 AI
 
     if analyzed:
         # 双层对齐：url 精确匹配优先，title 兜底

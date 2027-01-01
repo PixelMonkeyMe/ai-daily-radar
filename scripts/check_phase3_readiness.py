@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """Phase 3 就绪度检测：分析近期 report 数据，判断是否可以推进双路评分
 
-只统计 pipeline="split"（方案C: Qwen摘要 + Kimi评分）生成的报告。
+只统计 pipeline="split"（摘要与评分分阶段）生成的报告。
 旧 pipeline（kimi_full / none）的数据结构虽相同，但评分逻辑不同，
 混入统计会导致假阳性。
 """

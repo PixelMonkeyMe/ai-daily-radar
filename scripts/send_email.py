@@ -166,7 +166,8 @@ def main():
         return
     with open(files[0], encoding="utf-8") as f:
         report = json.load(f)
-    send_email(report)
+    if not send_email(report):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

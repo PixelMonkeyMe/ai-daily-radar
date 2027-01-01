@@ -104,6 +104,11 @@
     var h1 = document.querySelector(".top h1");
     if (h1) h1.textContent = isHist ? (baseHeading + " · " + mainLabel(it.date)) : baseHeading;
 
+    var meta = document.querySelector(".top .meta");
+    var mode = document.querySelector(".top .badge");
+    if (meta) meta.textContent = it.fetchedAt ? "数据抓取时间：" + it.fetchedAt + " · 共 " + it.count + " 条" : "";
+    if (mode) mode.textContent = it.aiEnabled ? "AI 深度解读" : "原始榜单（未配置 API 密钥）";
+
     /* 历史期次标签 */
     var tag = bar.querySelector(".hist-tag");
     if (isHist) {
@@ -256,6 +261,9 @@
 
     elMain.textContent = mainLabel(date);
     elSub.textContent = "该日无日报";
+    document.querySelectorAll(".top .meta, .top .badge").forEach(function (node) {
+      node.textContent = "";
+    });
     bar.classList.add("is-history");
     btnPrev.disabled = !older;
     btnNext.disabled = !newer;
