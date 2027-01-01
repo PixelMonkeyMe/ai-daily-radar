@@ -192,3 +192,5 @@ date	runner	model	tokens_in	tokens_out	cache_read	cost_usd	notes
 2026-12-31	gh-actions-daily	deepseek-flash	429	263	0	0.0000	summarize:deepseek
 2026-12-31	gh-actions-daily	deepseek-flash	4015	3593	0	0.0000	summarize:deepseek
 2026-12-31	gh-actions-daily	deepseek-flash	2116	2118	0	0.0000	summarize:deepseek
+2027-01-01	gh-actions-digest	deepseek-flash	3066	5093	0	0.0000	digest:trend-analysis
+2027-01-01	gh-actions-digest	deepseek-flash	3111	2796	0	0.0000	digest:trend-analysis
