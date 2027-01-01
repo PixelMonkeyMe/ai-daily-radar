@@ -14,7 +14,7 @@ DOCS = os.path.join(ROOT, "docs")
 
 TOKENS = {"#fff", "#f7f6f3", "#141414", "#3a3a3a", "#1f1f1f", "#8b8b8b", "#e8e8e8", "#cfcfcf", "#b3261e"}
 RADII = {"0", "2px", "4px", "50%"}
-COLOR_EMOJI = re.compile(r"[\U0001F300-\U0001FAFF\u2700-\u27BF]")
+COLOR_EMOJI = re.compile(r"[\U0001F300-\U0001FAFF\u2600-\u27BF\u2B50]")
 
 HOOKS = {
     "index.html": ["class=\"card", "id=\"issue-content", "issue-nav", "date-prev", "date-next",
