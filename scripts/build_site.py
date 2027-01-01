@@ -6,7 +6,6 @@ import re
 _COLOR_EMOJI = re.compile(r"[🌀-🫿✀-➿]️?")
 import json
 import os
-import re
 import sys
 from datetime import datetime, timezone, timedelta
 
@@ -63,7 +62,7 @@ DIGESTS_OUT = os.path.join(DOCS, "digests")
 
 STARS = {1: "1/5", 2: "2/5", 3: "3/5", 4: "4/5", 5: "5/5"}
 
-CSS_VER = "3.3d-19"
+CSS_VER = FAVJS_VER
 CSS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "style.css")
 with open(CSS_PATH, encoding="utf-8") as _f:
     CSS = _f.read()
@@ -74,6 +73,7 @@ PAGE = """<!DOCTYPE html>
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="author" content="Luxx">
 {ogmeta}
 <title>AI 日报雷达 · {title}</title>
 <link rel="stylesheet" href="{css}">
@@ -87,7 +87,7 @@ PAGE = """<!DOCTYPE html>
 </div></header>
 <div class="wrap">
 {body}
-<footer>由 GitHub Actions 自动生成 · 解读由 Kimi 提供 · 仅供个人学习参考</footer>
+<footer>由 GitHub Actions 自动生成 · 解读由 DeepSeek 提供 · 仅供个人学习参考</footer>
 </div>
 <div class="adr-modal-overlay" id="adr-login-modal">
   <div class="adr-modal" style="position:relative">
@@ -401,7 +401,10 @@ def build_daily():
         return []
 
     # 加载全部报告
-    reports = [json.load(open(f, encoding="utf-8")) for f in files]
+    reports = []
+    for f in files:
+        with open(f, encoding="utf-8") as fp:
+            reports.append(json.load(fp))
 
     # ─── SQLite: 写入所有历史数据 + 查询相似度 ─────────────────
     # 先插入历史报告（从旧到新），再插入最新报告
