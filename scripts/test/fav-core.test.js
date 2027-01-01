@@ -47,3 +47,16 @@ test("localLoad/localSave：localStorage 往返（mock）", () => {
   assert.deepStrictEqual(core.localLoad(), favs);
   delete global.localStorage;
 });
+
+test("localSave：localStorage.setItem 抛 QuotaExceededError 时不抛错", () => {
+  global.localStorage = {
+    getItem: () => null,
+    setItem: () => {
+      const err = new Error('quota');
+      err.name = 'QuotaExceededError';
+      throw err;
+    }
+  };
+  assert.doesNotThrow(() => core.localSave([{ u: 'https://example.com' }]));
+  delete global.localStorage;
+});
