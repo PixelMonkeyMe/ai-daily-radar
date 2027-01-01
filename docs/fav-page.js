@@ -278,13 +278,17 @@
       '<h3>' + escapeHtml(title || ("今日总结 · " + date)) + '</h3>' + html;
     overlay.appendChild(modal);
     document.body.appendChild(overlay);
+    function _onKeyDown(e) {
+      if (e.key === "Escape") _closeModal();
+    }
     function _closeModal() {
       overlay.remove();
       document.body.style.overflow = _prevBodyOverflow || "";
+      document.removeEventListener("keydown", _onKeyDown);
     }
     document.getElementById("summary-modal-close").onclick = _closeModal;
     overlay.onclick = function (e) { if (e.target === overlay) _closeModal(); };
-    document.addEventListener("keydown", _closeModal);
+    document.addEventListener("keydown", _onKeyDown);
     modal.addEventListener("wheel", function (e) { e.stopPropagation(); }, { passive: true });
   };
 
